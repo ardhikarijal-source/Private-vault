@@ -10,6 +10,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
@@ -81,6 +83,11 @@ fun LockScreen(pm: PinManager, onUnlocked: () -> Unit) {
     val canBio = remember { androidx.biometric.BiometricManager.from(ctx).canAuthenticate(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK) == androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS }
     val showBio = !setup && pm.biometric && canBio
     val title = when { !setup -> "Masukkan PIN"; first == null -> "Buat PIN baru (4 digit)"; else -> "Ulangi PIN" }
+    val hint = when {
+        !setup -> "Buka brankas pribadi Anda dengan aman"
+        first == null -> "Pilih PIN 4 digit untuk melindungi file"
+        else -> "Masukkan kembali PIN yang baru dibuat"
+    }
 
     fun bio() {
         val a = ctx as? FragmentActivity ?: return
@@ -123,9 +130,13 @@ fun LockScreen(pm: PinManager, onUnlocked: () -> Unit) {
             }
         }
     }
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF16305C), Color(0xFF0C1830), Color(0xFF070D1A))))) {
+    val glow = androidx.compose.animation.core.rememberInfiniteTransition(label = "lock-screen-glow")
+        .animateFloat(0.7f, 1f, androidx.compose.animation.core.infiniteRepeatable(
+            animation = tween(3200), repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        ), label = "lock-screen-glow-alpha").value
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF142B4D), Color(0xFF0C1830), Color(0xFF070D1A))))) {
         Box(Modifier.size(360.dp).align(Alignment.TopStart).offset(x = (-120).dp, y = (-100).dp)
-            .background(Brush.radialGradient(listOf(Color(0x552F7BFF), Color.Transparent)), CircleShape))
+            .background(Brush.radialGradient(listOf(Color(0x552F7BFF).copy(alpha = glow), Color.Transparent)), CircleShape))
         Box(Modifier.size(300.dp).align(Alignment.BottomEnd).offset(x = 110.dp, y = 90.dp)
             .background(Brush.radialGradient(listOf(Color(0x3329B6FF), Color.Transparent)), CircleShape))
         Column(
@@ -139,21 +150,74 @@ fun LockScreen(pm: PinManager, onUnlocked: () -> Unit) {
                 Text("DHIKA APP", fontSize = 13.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Medium, color = Color(0xFF9DB6E8))
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    Modifier.offset { androidx.compose.ui.unit.IntOffset(shake.value.toInt(), 0) },
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                        .background(Color(0x33152238))
+                        .border(1.dp, Color(0x557A9BCB), RoundedCornerShape(28.dp))
+                        .padding(horizontal = 24.dp, vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    repeat(4) { i ->
-                        val ringColor = if (error.isNotEmpty()) Color(0xFFFF6B73) else Accent
-                        Box(Modifier.size(16.dp).clip(CircleShape)
-                            .background(if (i < pin.length) Accent else Color.Transparent)
-                            .border(2.dp, ringColor, CircleShape))
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape)
+                            .background(Color(0x332E79D5)).border(1.dp, Color(0x557BAEF5), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Lock, null, tint = Color(0xFFB8D7FF), modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = title,
+                        transitionSpec = {
+                            (androidx.compose.animation.fadeIn(tween(180)) +
+                                androidx.compose.animation.slideInVertically(tween(180)) { it / 4 }) togetherWith
+                                (androidx.compose.animation.fadeOut(tween(120)) +
+                                    androidx.compose.animation.slideOutVertically(tween(120)) { -it / 4 })
+                        },
+                        label = "pin-title"
+                    ) { currentTitle ->
+                        Text(currentTitle, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    }
+                    Text(
+                        hint,
+                        Modifier.padding(top = 6.dp),
+                        fontSize = 13.sp,
+                        color = Color(0xFF9FB3CF),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    Spacer(Modifier.height(22.dp))
+                    Row(
+                        Modifier.offset { androidx.compose.ui.unit.IntOffset(shake.value.toInt(), 0) },
+                        horizontalArrangement = Arrangement.spacedBy(17.dp)
+                    ) {
+                        repeat(4) { i ->
+                            val filled = i < pin.length
+                            val dotScale by animateFloatAsState(
+                                targetValue = if (filled) 1.22f else 1f,
+                                animationSpec = spring(dampingRatio = 0.52f, stiffness = 520f),
+                                label = "pin-dot-$i"
+                            )
+                            val ringColor by androidx.compose.animation.animateColorAsState(
+                                targetValue = if (error.isNotEmpty()) Color(0xFFFF6B73) else if (filled) Color(0xFF8CC7FF) else Color(0xFF7186A5),
+                                animationSpec = tween(180),
+                                label = "pin-dot-color-$i"
+                            )
+                            Box(
+                                Modifier.size(19.dp).graphicsLayer { scaleX = dotScale; scaleY = dotScale }
+                                    .clip(CircleShape)
+                                    .background(if (filled) Color(0xFF91C9FF) else Color(0xFF10213A))
+                                    .border(1.5.dp, ringColor, CircleShape)
+                            )
+                        }
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = error.isNotEmpty(),
+                        enter = androidx.compose.animation.fadeIn(tween(140)) + androidx.compose.animation.expandVertically(tween(160)),
+                        exit = androidx.compose.animation.fadeOut(tween(100)) + androidx.compose.animation.shrinkVertically(tween(120))
+                    ) {
+                        Text(error, color = Color(0xFFFF8A91), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.padding(top = 12.dp))
                     }
                 }
-                Text(error, color = Color(0xFFFF8A91), fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.padding(top = 12.dp).heightIn(min = 36.dp))
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = 12.dp)) {
                 listOf("123", "456", "789", " 0⌫").forEach { row ->
