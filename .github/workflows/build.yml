@@ -102,7 +102,7 @@ jobs:
           body: |
             Pembaruan Private Vault.
 
-            Version code: ${{ steps.app_version.outputs.code }}
+            versionCode: ${{ steps.app_version.outputs.code }}
           tag_name: ${{ github.ref_name }}
           target_commitish: ${{ github.sha }}
           files: PrivateVault-v${{ steps.app_version.outputs.name }}-code${{ steps.app_version.outputs.code }}.apk
