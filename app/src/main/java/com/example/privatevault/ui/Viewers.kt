@@ -68,12 +68,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.IOException
 import java.util.zip.ZipFile
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -224,7 +222,7 @@ fun ZoomImage(file: File, onInteraction: () -> Unit = {}, onTap: () -> Unit = {}
     var offsetY by remember(file) { mutableFloatStateOf(0f) }
     val ctx = LocalContext.current
     val request = remember(file) {
-        coil.request.ImageRequest.Builder(ctx).data(file).size(2048, 2048)
+        coil.request.ImageRequest.Builder(ctx).data(file)
             .memoryCachePolicy(coil.request.CachePolicy.DISABLED).build() // jangan simpan foto brankas di cache memori
     }
     coil.compose.AsyncImage(
@@ -607,11 +605,47 @@ private fun CbzCoverPicker(file: File, names: List<String>, initial: String, onP
 
 /** One page extracted from the CBZ into the app's private temporary cache. */
 @Stable
-class CbzPageInfo(val name: String, val file: File, val width: Int, val height: Int, val animated: Boolean) {
+class CbzPageInfo(val name: String, val file: File, width: Int, height: Int, val animated: Boolean) {
+    var width by mutableIntStateOf(width)
+        private set
+    var height by mutableIntStateOf(height)
+        private set
+    var extracted by mutableStateOf(false)
+        private set
+    internal val extractionLock = Mutex()
+
     val ratio: Float get() = if (width > 0 && height > 0) width.toFloat() / height else 0.7f
+
+    internal fun markExtracted(width: Int, height: Int) {
+        this.width = width
+        this.height = height
+        extracted = true
+    }
 }
 
-class CbzBook(val dir: File, val pages: List<CbzPageInfo>)
+class CbzBook(val dir: File, val pages: List<CbzPageInfo>, private val source: File) {
+    suspend fun ensureExtracted(page: CbzPageInfo): Boolean = withContext(Dispatchers.IO) {
+        page.extractionLock.withLock {
+            if (page.extracted && page.file.isFile) return@withLock true
+            val temp = File(dir, ".${page.file.name}.tmp")
+            try {
+                ZipFile(source).use { zip ->
+                    val entry = zip.getEntry(page.name) ?: return@withLock false
+                    zip.getInputStream(entry).use { input ->
+                        temp.outputStream().use { output -> input.copyTo(output, 128 * 1024) }
+                    }
+                }
+                if (!temp.renameTo(page.file)) throw IOException("Tidak dapat menyiapkan halaman komik")
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(page.file.absolutePath, bounds)
+                page.markExtracted(bounds.outWidth, bounds.outHeight)
+                true
+            } finally {
+                temp.delete()
+            }
+        }
+    }
+}
 
 @Composable
 fun CbzReader(
@@ -623,15 +657,12 @@ fun CbzReader(
     onSetCover: (String) -> Unit = {}
 ) {
     val ctx = LocalContext.current
-    var done by remember(file) { mutableIntStateOf(0) }
-    var total by remember(file) { mutableIntStateOf(0) }
     var finished by remember(file) { mutableStateOf(false) }
     val book by produceState<CbzBook?>(null, file.absolutePath) {
         value = runCatching {
             withContext(Dispatchers.IO) {
                 val entries = ZipFile(file).use { zip -> ComicPages.pages(zip) }
-                total = entries.size
-                prepareCbzBook(ctx, file, entries) { done = it }
+                prepareCbzBook(ctx, file, entries)
             }
         }.onFailure {
             if (it is kotlinx.coroutines.CancellationException) throw it
@@ -657,8 +688,7 @@ fun CbzReader(
         else -> Box(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator(color = Color.White)
-                Text(if (total > 0) "Memuat halaman $done / $total" else "Membuka komik…", color = Color.White, fontSize = 13.sp)
-                if (total > 0) LinearProgressIndicator(progress = { done.toFloat() / total }, modifier = Modifier.width(180.dp))
+                Text("Membuka komik…", color = Color.White, fontSize = 13.sp)
             }
         }
     }
@@ -683,14 +713,21 @@ private fun CbzReaderContent(
     val scope = rememberCoroutineScope()
     val currentIndex = if (verticalMode) verticalListState.firstVisibleItemIndex else pager.currentPage
 
-    // Decode nearby static pages from local cache files before they enter the viewport.
+    // Load the current page first, then warm a small neighborhood without blocking the reader.
     LaunchedEffect(book, currentIndex) {
         withContext(Dispatchers.Default) {
-            val from = (currentIndex - 2).coerceAtLeast(0)
-            val to = (currentIndex + 8).coerceAtMost(book.pages.lastIndex)
-            for (i in from..to) {
-                val page = book.pages[i]
-                if (!page.animated) loadCbzBitmap(page, page.file.absolutePath)
+            val nearby = buildList {
+                add(currentIndex)
+                for (distance in 1..2) {
+                    add(currentIndex - distance)
+                    add(currentIndex + distance)
+                }
+            }
+            for (i in nearby.distinct()) {
+                val page = book.pages.getOrNull(i) ?: continue
+                if (book.ensureExtracted(page) && !page.animated) {
+                    loadCbzBitmap(page, page.file.absolutePath)
+                }
             }
         }
     }
@@ -932,27 +969,62 @@ private fun CbzPage(book: CbzBook, index: Int, vertical: Boolean) {
     val page = book.pages[index]
     val context = LocalContext.current
     val pageModifier = if (vertical) Modifier.fillMaxWidth().aspectRatio(page.ratio) else Modifier.fillMaxSize()
-    if (page.animated) {
-        val request = remember(page.file) {
-            coil.request.ImageRequest.Builder(context).data(page.file).crossfade(false).build()
+    var retry by remember(book, index) { mutableIntStateOf(0) }
+    val extracted by produceState<Boolean?>(if (page.extracted && page.file.isFile) true else null, book, index, retry) {
+        value = try {
+            book.ensureExtracted(page)
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            false
         }
-        coil.compose.AsyncImage(
-            model = request,
-            imageLoader = ViewerImages.loader(context),
-            contentDescription = "Halaman ${index + 1}",
-            modifier = pageModifier.background(Color.White),
-            contentScale = if (vertical) ContentScale.FillWidth else ContentScale.Fit
-        )
+    }
+    if (page.animated) {
+        if (extracted == true) {
+            val request = remember(page.file) {
+                coil.request.ImageRequest.Builder(context).data(page.file).crossfade(false).build()
+            }
+            coil.compose.AsyncImage(
+                model = request,
+                imageLoader = ViewerImages.loader(context),
+                contentDescription = "Halaman ${index + 1}",
+                modifier = pageModifier.background(Color.White),
+                contentScale = if (vertical) ContentScale.FillWidth else ContentScale.Fit
+            )
+        } else if (extracted == false) {
+            CbzPageError(pageModifier, index, retry = { retry++ })
+        } else {
+            CbzPageLoading(pageModifier)
+        }
     } else {
         val key = page.file.absolutePath
-        val bitmap by produceState<Bitmap?>(CbzCache.get(key), key) {
-            if (value == null) value = loadCbzBitmap(page, key)
+        val bitmap by produceState<Bitmap?>(CbzCache.get(key), key, extracted, retry) {
+            if (extracted == true && value == null) value = loadCbzBitmap(page, key)
         }
-        if (bitmap != null) {
+        if (extracted == false || (extracted == true && bitmap == null)) {
+            CbzPageError(pageModifier, index, retry = { retry++ })
+        } else if (bitmap != null) {
             Image(bitmap!!.asImageBitmap(), "Halaman ${index + 1}", pageModifier.background(Color.White),
                 contentScale = if (vertical) ContentScale.FillWidth else ContentScale.Fit)
         } else {
-            Box(pageModifier.background(Color(0xFF111111)))
+            CbzPageLoading(pageModifier)
+        }
+    }
+}
+
+@Composable
+private fun CbzPageLoading(modifier: Modifier) {
+    Box(modifier.background(Color(0xFF111111)), Alignment.Center) {
+        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
+    }
+}
+
+@Composable
+private fun CbzPageError(modifier: Modifier, index: Int, retry: () -> Unit) {
+    Box(modifier.background(Color(0xFF111111)), Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Halaman ${index + 1} tidak dapat dibuka", color = Color.White, fontSize = 13.sp)
+            TextButton(onClick = retry) { Text("Coba lagi") }
         }
     }
 }
@@ -972,53 +1044,24 @@ private suspend fun loadCbzBitmap(page: CbzPageInfo, key: String): Bitmap? {
     }
 }
 
-/**
- * Ekstrak satu halaman CBZ ke berkas lokal dan baca ukurannya.
- * Fungsi biasa (bukan suspend): dipanggil di dalam async + withPermit pada prepareCbzBook.
- */
-private fun extractCbzPage(zip: ZipFile, dir: File, index: Int, name: String): CbzPageInfo? {
-    val entry = zip.getEntry(name) ?: return null
-    val ext = name.substringAfterLast('.', "bin").lowercase()
-        .filter { it.isLetterOrDigit() }.take(5).ifEmpty { "bin" }
-    val output = File(dir, String.format(java.util.Locale.US, "%05d.%s", index, ext))
-    zip.getInputStream(entry).use { input ->
-        output.outputStream().use { stream -> input.copyTo(stream, 128 * 1024) }
-    }
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(output.absolutePath, bounds)
-    return CbzPageInfo(name, output, bounds.outWidth, bounds.outHeight, ext == "gif" || ext == "webp")
-}
-
-private suspend fun prepareCbzBook(
-    ctx: Context,
-    source: File,
-    names: List<String>,
-    onProgress: (Int) -> Unit
-): CbzBook = withContext(Dispatchers.IO) {
+private suspend fun prepareCbzBook(ctx: Context, source: File, names: List<String>): CbzBook = withContext(Dispatchers.IO) {
     val root = File(ctx.cacheDir, "cbz_pages").apply { mkdirs() }
     val now = System.currentTimeMillis()
     root.listFiles()?.forEach { if (now - it.lastModified() > 30 * 60 * 1000L) it.deleteRecursively() }
     val dir = File(root, "b" + System.nanoTime()).apply { mkdirs() }
     try {
-        val completed = java.util.concurrent.atomic.AtomicInteger(0)
-        val semaphore = Semaphore(3)
-        val zip = ZipFile(source)
-        val pages: List<CbzPageInfo> = try {
-            coroutineScope {
-                val jobs = names.mapIndexed { index, name ->
-                    async {
-                        val page: CbzPageInfo? = semaphore.withPermit { extractCbzPage(zip, dir, index, name) }
-                        onProgress(completed.incrementAndGet())
-                        page
-                    }
-                }
-                jobs.awaitAll().filterNotNull()
-            }
-        } finally {
-            zip.close()
+        val pages = names.mapIndexed { index, name ->
+            val ext = name.substringAfterLast('.', "bin").lowercase()
+                .filter { it.isLetterOrDigit() }.take(5).ifEmpty { "bin" }
+            CbzPageInfo(
+                name,
+                File(dir, String.format(java.util.Locale.US, "%05d.%s", index, ext)),
+                0,
+                0,
+                ext == "gif" || ext == "webp"
+            )
         }
-        pages.filter { !it.animated }.take(3).forEach { loadCbzBitmap(it, it.file.absolutePath) }
-        CbzBook(dir, pages)
+        CbzBook(dir, pages, source)
     } catch (error: Throwable) {
         dir.deleteRecursively()
         throw error

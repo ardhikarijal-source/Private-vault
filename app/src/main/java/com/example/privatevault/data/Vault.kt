@@ -58,7 +58,10 @@ class VaultRepository(private val ctx: Context) {
     }
 
     private fun enc(f: File) = EncryptedFile.Builder(ctx, f, master, EncryptedFile.FileEncryptionScheme.AES256_GCM_HKDF_4KB).build()
-    private fun encryptFrom(plain: File, dest: File) { enc(dest).openFileOutput().use { o -> plain.inputStream().use { it.copyTo(o) } } }
+    private fun encryptFrom(plain: File, dest: File): Long =
+        enc(dest).openFileOutput().use { output ->
+            plain.inputStream().use { input -> input.copyTo(output, 64 * 1024) }
+        }
     private fun decryptTo(src: File, dest: File) { enc(src).openFileInput().use { i -> dest.outputStream().use { i.copyTo(it) } } }
     private fun thumbFile(f: File) = File(File(f.parentFile, ".thumbs").apply { mkdirs() }, f.name + ".jpg")
     private fun noneMarker(f: File) = File(File(f.parentFile, ".thumbs").apply { mkdirs() }, f.name + ".none")
@@ -123,16 +126,34 @@ class VaultRepository(private val ctx: Context) {
             .map { it to it.file.lastModified() }.sortedByDescending { it.second }.map { it.first }
     }
 
-    /** Enkripsi file plain ke folder tujuan + buat thumbnail terenkripsi. */
+    /** Simpan byte file asli terenkripsi; thumbnail terkompresi disimpan terpisah sebagai preview. */
     private fun store(plain: File, folder: File, name: String, coverEntry: String? = null): File {
         val dest = unique(folder, name)
-        runCatching { makeThumb(plain, coverEntry)?.let { bmp ->
-            val t = File(cache, "t_${System.nanoTime()}.jpg")
-            t.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 80, it) }
-            encryptFrom(t, thumbFile(dest)); t.delete() } }
-        if (coverEntry != null) setCoverEntry(dest, coverEntry)
-        encryptFrom(plain, dest)
-        return dest
+        try {
+            val encryptedBytes = encryptFrom(plain, dest)
+            if (encryptedBytes != plain.length()) throw IOException("Tidak semua byte file asli tersimpan")
+            if (coverEntry != null) setCoverEntry(dest, coverEntry)
+            runCatching {
+                val bitmap = makeThumb(plain, coverEntry) ?: return@runCatching
+                val thumbnail = File(cache, "t_${System.nanoTime()}.jpg")
+                try {
+                    thumbnail.outputStream().use { output ->
+                        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 80, output)) {
+                            throw IOException("Gagal membuat thumbnail")
+                        }
+                    }
+                    encryptFrom(thumbnail, thumbFile(dest))
+                } finally {
+                    thumbnail.delete()
+                }
+            }.onFailure { thumbFile(dest).delete() }
+            return dest
+        } catch (error: Exception) {
+            dest.delete()
+            thumbFile(dest).delete()
+            setCoverEntry(dest, null)
+            throw error
+        }
     }
 
     data class ImportResult(
@@ -170,10 +191,11 @@ class VaultRepository(private val ctx: Context) {
             try {
                 val input = ctx.contentResolver.openInputStream(uri)
                 if (input == null) { skipped++; return@forEachIndexed }
-                input.use { source -> tmp.outputStream().use { target -> source.copyTo(target) } }
+                // Salin stream asli apa adanya; kompresi hanya diterapkan ke sidecar thumbnail di store().
+                input.use { source -> tmp.outputStream().use { target -> source.copyTo(target, 64 * 1024) } }
                 val dest = store(tmp, folder, name); n++
-                // Pindah, bukan salin: hapus file asli hanya jika hasil enkripsi benar-benar ada dan tidak kosong.
-                if (deleteOriginals && dest.isFile && dest.length() >= tmp.length() && dest.length() > 0) {
+                // store() selesai hanya setelah seluruh byte sumber terenkripsi; jangan hapus sumber lebih awal.
+                if (deleteOriginals && dest.isFile && dest.length() > 0) {
                     if (deleteOriginal(uri)) deleted++ else undeleted += uri
                 }
             } catch (_: Exception) {
