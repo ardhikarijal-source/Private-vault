@@ -36,7 +36,7 @@ object AppUpdater {
             val tag = json.optString("tag_name")
             val versionName = tag.removePrefix("v").substringBefore("+")
             val body = json.optString("body")
-            val versionCode = Regex("(?im)^versionCode\\s*:\\s*(\\d+)\\s*$")
+            val versionCode = Regex("(?im)^\\s*version\\s*code\\s*:\\s*(\\d+)\\s*$")
                 .find(body)?.groupValues?.get(1)?.toLongOrNull() ?: return@withContext null
             val apk = json.optJSONArray("assets") ?: return@withContext null
             val apkUrl = (0 until apk.length()).asSequence()
