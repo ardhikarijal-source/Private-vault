@@ -8,7 +8,7 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "com.dhika.app"
-        minSdk = 26; targetSdk = 35; versionCode = 17; versionName = "1.4.5"
+        minSdk = 26; targetSdk = 35; versionCode = 18; versionName = "1.4.6"
     }
     signingConfigs {
         create("release") {
