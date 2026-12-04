@@ -165,6 +165,33 @@ jobs:
           set -euo pipefail
           apk="PrivateVault-v${VERSION_NAME}-code${VERSION_CODE}.apk"
           sha256sum -c "$apk.sha256"
-          gh release create "$GITHUB_REF_NAME" "$apk" "$apk.sha256" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Private Vault v$VERSION_NAME" \
-            --notes "$(printf 'Pembaruan Private Vault.\n\nversionCode: %s\n' "$VERSION_CODE")"
+          release=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" |
+            jq -sc --arg tag "$GITHUB_REF_NAME" '[.[][] | select(.tag_name == $tag)] | first // empty')
+          if [[ -z "$release" ]]; then
+            gh release create "$GITHUB_REF_NAME" "$apk" "$apk.sha256" \
+              --repo "$GITHUB_REPOSITORY" --verify-tag --title "Private Vault v$VERSION_NAME" \
+              --notes "$(printf 'Pembaruan Private Vault.\n\nversionCode: %s\n' "$VERSION_CODE")"
+            exit 0
+          fi
+
+          if [[ "$(jq -r '.draft' <<< "$release")" == true ]]; then
+            echo "A draft release already uses $GITHUB_REF_NAME. Review it before publishing." >&2
+            exit 1
+          fi
+
+          missing=()
+          for asset in "$apk" "$apk.sha256"; do
+            expected="sha256:$(sha256sum "$asset" | cut -d ' ' -f 1)"
+            existing=$(jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .digest // "missing-digest"' <<< "$release")
+            if [[ -z "$existing" ]]; then
+              missing+=("$asset")
+            elif [[ "$existing" != "$expected" ]]; then
+              echo "Existing release asset $asset does not match its verified local SHA-256." >&2
+              exit 1
+            fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            gh release upload "$GITHUB_REF_NAME" "${missing[@]}" --repo "$GITHUB_REPOSITORY"
+          else
+            echo "Both verified assets are already present."
+          fi
