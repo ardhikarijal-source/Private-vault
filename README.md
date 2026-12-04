@@ -10,7 +10,7 @@ Perbarui pemasangan yang sudah ada dengan APK rilis bertanda tangan sama. Jika A
 
 ## Build dan verifikasi APK
 
-- Buka **Actions → Build APK** untuk melihat hasil build debug dan lint. Artefak **DhikaApp-debug-apk** digunakan untuk pengujian.
+- Buka **Actions → Build APK** untuk melihat hasil build debug. Artefak **DhikaApp-debug-apk** digunakan untuk pengujian.
 - Rilis resmi dipicu oleh tag `vMAJOR.MINOR.PATCH` pada commit di riwayat `main`. Versi tag harus cocok dengan `versionName`. Gunakan `versionCode` yang lebih tinggi untuk pembaruan.
 - Workflow memverifikasi tanda tangan dengan `apksigner` dan mencocokkan sertifikat dengan APK rilis v1.4.6. Jika pemilik merotasi kunci, tinjau perubahan fingerprint dan kompatibilitas pembaruan Android sebelum merilis.
 - Rilis baru menyertakan berkas `.apk.sha256`. Untuk memeriksa APK yang sudah diunduh, simpan keduanya dalam folder yang sama dan jalankan `sha256sum -c NAMA_APK.apk.sha256`. Untuk memeriksa sertifikat, jalankan `apksigner verify --verbose --print-certs NAMA_APK.apk`.
