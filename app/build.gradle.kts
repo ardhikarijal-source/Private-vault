@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.example.privatevault"
     compileSdk = 35
+    buildToolsVersion = "35.0.0"
     defaultConfig {
         applicationId = "com.dhika.app"
         minSdk = 26; targetSdk = 35; versionCode = 18; versionName = "1.4.6"

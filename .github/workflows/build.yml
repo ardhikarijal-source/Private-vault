@@ -13,58 +13,62 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      version_name: ${{ steps.app_version.outputs.name }}
+      version_code: ${{ steps.app_version.outputs.code }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 17
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: 8.9
 
       # Pull requests, branch pushes, and manual runs build a test APK only.
       - name: Build debug APK
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-        run: gradle :app:assembleDebug --stacktrace
+        if: ${{ github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v') }}
+        run: gradle :app:assembleDebug :app:lintRelease --stacktrace
 
       - name: Upload debug APK
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-        uses: actions/upload-artifact@v4
+        if: ${{ github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: DhikaApp-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
 
-      # A signed release is created only by pushing a version tag (for example v1.4.5).
-      - name: Prepare release signing key
-        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      - name: Confirm release tag points to main history
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
         run: |
           set -euo pipefail
-          test -n "$ANDROID_KEYSTORE_BASE64" || (echo "Missing ANDROID_KEYSTORE_BASE64 secret" && exit 1)
-          mkdir -p "$RUNNER_TEMP/android-signing"
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/android-signing/release.jks"
-          test -s "$RUNNER_TEMP/android-signing/release.jks"
+          if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
+            git fetch --unshallow --no-tags origin main
+          else
+            git fetch --no-tags origin main
+          fi
+          git merge-base --is-ancestor HEAD FETCH_HEAD
 
       - name: Read and validate app version
-        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
         id: app_version
         run: |
           set -euo pipefail
@@ -72,13 +76,25 @@ jobs:
           VERSION_NAME=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | cut -d '"' -f2 | head -1)
           TAG_NAME="${GITHUB_REF_NAME}"
           test -n "$VERSION_CODE"
-          test -n "$VERSION_NAME"
+          [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$TAG_NAME" = "v$VERSION_NAME" || (echo "Tag $TAG_NAME does not match app version v$VERSION_NAME" && exit 1)
           echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
 
+      - name: Prepare release signing key
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64" || (echo "Missing ANDROID_KEYSTORE_BASE64 secret" && exit 1)
+          umask 077
+          mkdir -p "$RUNNER_TEMP/android-signing"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/android-signing/release.jks"
+          test -s "$RUNNER_TEMP/android-signing/release.jks"
+
       - name: Build signed release APK
-        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/android-signing/release.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -94,15 +110,61 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "$APK_NAME"
           test -s "$APK_NAME"
 
-      - name: Publish GitHub Release
-        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
-        uses: softprops/action-gh-release@v2
-        with:
-          name: Private Vault v${{ steps.app_version.outputs.name }}
-          body: |
-            Pembaruan Private Vault.
+      - name: Verify release certificate, permissions, and checksum
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+        env:
+          APK_NAME: PrivateVault-v${{ steps.app_version.outputs.name }}-code${{ steps.app_version.outputs.code }}.apk
+          RELEASE_CERT_SHA256: 17a80e2b72166b634069c48e7938cd72040c6a0f964eb803695e864d52eaf745
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          report=$("$tools/apksigner" verify --verbose --print-certs -Werr "$APK_NAME")
+          printf '%s\n' "$report"
+          signer=$(awk -F ': ' '/^Signer #[0-9]+ certificate SHA-256 digest: / {print $2}' <<< "$report")
+          test "$signer" = "$RELEASE_CERT_SHA256" || { echo "Unexpected release certificate"; exit 1; }
+          permissions=$("$tools/aapt" dump permissions "$APK_NAME")
+          if [[ "$permissions" == *android.permission.REQUEST_INSTALL_PACKAGES* ]]; then
+            echo "Release APK requests package installation"
+            exit 1
+          fi
+          sha256sum "$APK_NAME" > "$APK_NAME.sha256"
 
-            versionCode: ${{ steps.app_version.outputs.code }}
-          tag_name: ${{ github.ref_name }}
-          target_commitish: ${{ github.sha }}
-          files: PrivateVault-v${{ steps.app_version.outputs.name }}-code${{ steps.app_version.outputs.code }}.apk
+      - name: Remove signing key
+        if: ${{ always() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+        run: rm -f "$RUNNER_TEMP/android-signing/release.jks"
+
+      - name: Upload verified release files
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: signed-release
+          path: |
+            PrivateVault-v${{ steps.app_version.outputs.name }}-code${{ steps.app_version.outputs.code }}.apk
+            PrivateVault-v${{ steps.app_version.outputs.name }}-code${{ steps.app_version.outputs.code }}.apk.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: signed-release
+
+      - name: Publish verified APK and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ needs.build.outputs.version_name }}
+          VERSION_CODE: ${{ needs.build.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          apk="PrivateVault-v${VERSION_NAME}-code${VERSION_CODE}.apk"
+          sha256sum -c "$apk.sha256"
+          gh release create "$GITHUB_REF_NAME" "$apk" "$apk.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Private Vault v$VERSION_NAME" \
+            --notes "$(printf 'Pembaruan Private Vault.\n\nversionCode: %s\n' "$VERSION_CODE")"
