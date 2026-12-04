@@ -46,8 +46,15 @@ class MainActivity : FragmentActivity() {
             if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
             val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
             if (id != updateDownloadId) return
-            val installed = runCatching { AppUpdater.installDownloaded(this@MainActivity, id) }.getOrDefault(false)
-            if (!installed) Toast.makeText(this@MainActivity, "Unduhan pembaruan gagal. Silakan coba lagi.", Toast.LENGTH_LONG).show()
+            val success = runCatching {
+                AppUpdater.isDownloadSuccessful(this@MainActivity, id)
+            }.getOrDefault(false)
+            val message = if (success) {
+                "Pembaruan selesai diunduh. Ketuk notifikasi unduhan untuk memasangnya."
+            } else {
+                "Unduhan pembaruan gagal. Silakan coba lagi."
+            }
+            Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -204,15 +211,14 @@ class MainActivity : FragmentActivity() {
                             text = { Text("Dhika App versi ${update.versionName} tersedia. Perbarui aplikasi sekarang? Data vault tetap tersimpan.") },
                             confirmButton = {
                                 TextButton(onClick = {
-                                    if (!AppUpdater.canInstallPackages(this@MainActivity)) {
-                                        Toast.makeText(this@MainActivity, "Izinkan pemasangan aplikasi dari sumber ini, lalu tekan Update kembali.", Toast.LENGTH_LONG).show()
-                                        AppUpdater.openInstallPermission(this@MainActivity)
-                                    } else {
-                                        updateDownloadId = AppUpdater.enqueueDownload(this@MainActivity, update.apkUrl)
-                                        availableUpdate = null
-                                        Toast.makeText(this@MainActivity, "Pembaruan sedang diunduh. Buka notifikasi unduhan jika pemasang tidak muncul otomatis.", Toast.LENGTH_LONG).show()
-                                    }
-                                }) { Text("Update") }
+                                    updateDownloadId = AppUpdater.enqueueDownload(this@MainActivity, update.apkUrl)
+                                    availableUpdate = null
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "Pembaruan sedang diunduh. Setelah selesai, ketuk notifikasi unduhan untuk memasangnya.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }) { Text("Unduh") }
                             },
                             dismissButton = {
                                 TextButton(onClick = { availableUpdate = null }) { Text("Nanti") }
