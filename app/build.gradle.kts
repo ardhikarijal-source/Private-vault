@@ -31,6 +31,11 @@ android {
     buildFeatures { compose = true }
 }
 dependencies {
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") {
+            because("Fixes GHSA-xxph-c9ww-hj94 in the Guava dependency pulled in by Media3")
+        }
+    }
     implementation(platform("androidx.compose:compose-bom:2024.09.03"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
