@@ -14,6 +14,7 @@ import android.provider.OpenableColumns
 import android.util.Base64
 import android.util.LruCache
 import androidx.core.content.edit
+import androidx.exifinterface.media.ExifInterface
 import androidx.security.crypto.EncryptedFile
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -537,11 +538,10 @@ class VaultRepository(private val ctx: Context) {
     }
 
     /** Putar thumbnail sesuai orientasi EXIF supaya foto portrait tidak miring. */
-    @Suppress("DEPRECATION")
     private fun applyExif(bmp: Bitmap, path: String): Bitmap {
         val orientation = runCatching {
-            android.media.ExifInterface(path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)
-        }.getOrDefault(android.media.ExifInterface.ORIENTATION_NORMAL)
+            ExifInterface(path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
         val m = android.graphics.Matrix()
         when (orientation) {
             2 -> m.postScale(-1f, 1f)

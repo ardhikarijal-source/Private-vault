@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.example.privatevault"
     compileSdk = 35
+    buildToolsVersion = "35.0.0"
     defaultConfig {
         applicationId = "com.dhika.app"
         minSdk = 26; targetSdk = 35; versionCode = 18; versionName = "1.4.6"
@@ -30,6 +31,11 @@ android {
     buildFeatures { compose = true }
 }
 dependencies {
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") {
+            because("Fixes GHSA-xxph-c9ww-hj94 in the Guava dependency pulled in by Media3")
+        }
+    }
     implementation(platform("androidx.compose:compose-bom:2024.09.03"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
@@ -38,6 +44,7 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
     implementation("io.coil-kt:coil-compose:2.7.0")

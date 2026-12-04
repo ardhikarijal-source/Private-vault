@@ -333,8 +333,8 @@ fun rememberOriginalsRemover(): (List<Uri>) -> Unit {
         { uris: List<Uri> ->
             fun manual() = android.widget.Toast.makeText(ctx,
                 "${uris.size} file asli belum terhapus (lokasinya tidak mengizinkan). Hapus manual lewat Galeri/File.", android.widget.Toast.LENGTH_LONG).show()
-            val media = if (android.os.Build.VERSION.SDK_INT >= 30) uris.mapNotNull { mediaStoreUri(it) } else emptyList()
-            if (media.isEmpty()) manual() else {
+            val media = uris.mapNotNull { mediaStoreUri(it) }
+            if (android.os.Build.VERSION.SDK_INT < 30 || media.isEmpty()) manual() else {
                 val started = runCatching {
                     val sender = MediaStore.createDeleteRequest(ctx.contentResolver, media).intentSender
                     ExternalFlow.active = true

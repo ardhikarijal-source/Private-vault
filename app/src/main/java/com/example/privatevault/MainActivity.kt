@@ -1,11 +1,9 @@
 package com.example.privatevault
 
 import android.os.Bundle
-import android.app.DownloadManager
-import android.content.BroadcastReceiver
-import android.content.Context
+import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.IntentFilter
+import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import android.view.WindowManager
@@ -40,21 +38,6 @@ sealed interface Screen {
 }
 
 class MainActivity : FragmentActivity() {
-    private var updateDownloadId: Long = -1L
-    private val updateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
-            val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
-            if (id != updateDownloadId) return
-            val installed = runCatching { AppUpdater.installDownloaded(this@MainActivity, id) }.getOrDefault(false)
-            if (!installed) Toast.makeText(this@MainActivity, "Unduhan pembaruan gagal. Silakan coba lagi.", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    override fun onDestroy() {
-        runCatching { unregisterReceiver(updateReceiver) }
-        super.onDestroy()
-    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Android 8/9 memerlukan izin tulis untuk folder publik Downloads.
@@ -62,13 +45,6 @@ class MainActivity : FragmentActivity() {
         if (Build.VERSION.SDK_INT <= 28 &&
             checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 1001)
-        }
-        val updateFilter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(updateReceiver, updateFilter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(updateReceiver, updateFilter)
         }
         // Blokir screenshot & thumbnail di recent apps
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
@@ -201,18 +177,17 @@ class MainActivity : FragmentActivity() {
                         AlertDialog(
                             onDismissRequest = { availableUpdate = null },
                             title = { Text("Pembaruan tersedia") },
-                            text = { Text("Dhika App versi ${update.versionName} tersedia. Perbarui aplikasi sekarang? Data vault tetap tersimpan.") },
+                            text = { Text("Dhika App versi ${update.versionName} tersedia di GitHub Releases resmi.") },
                             confirmButton = {
                                 TextButton(onClick = {
-                                    if (!AppUpdater.canInstallPackages(this@MainActivity)) {
-                                        Toast.makeText(this@MainActivity, "Izinkan pemasangan aplikasi dari sumber ini, lalu tekan Update kembali.", Toast.LENGTH_LONG).show()
-                                        AppUpdater.openInstallPermission(this@MainActivity)
-                                    } else {
-                                        updateDownloadId = AppUpdater.enqueueDownload(this@MainActivity, update.apkUrl)
+                                    try {
+                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppUpdater.RELEASE_PAGE))
+                                            .addCategory(Intent.CATEGORY_BROWSABLE))
                                         availableUpdate = null
-                                        Toast.makeText(this@MainActivity, "Pembaruan sedang diunduh. Buka notifikasi unduhan jika pemasang tidak muncul otomatis.", Toast.LENGTH_LONG).show()
+                                    } catch (_: ActivityNotFoundException) {
+                                        Toast.makeText(this@MainActivity, "Tidak ada browser untuk membuka GitHub Releases.", Toast.LENGTH_LONG).show()
                                     }
-                                }) { Text("Update") }
+                                }) { Text("Buka GitHub Releases") }
                             },
                             dismissButton = {
                                 TextButton(onClick = { availableUpdate = null }) { Text("Nanti") }
