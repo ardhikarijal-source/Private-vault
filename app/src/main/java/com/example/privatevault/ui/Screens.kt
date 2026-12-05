@@ -56,8 +56,14 @@ import com.example.privatevault.R
 import androidx.compose.ui.res.painterResource
 import com.example.privatevault.data.*
 import java.io.File
+import java.security.KeyStore
 import java.util.Date
 import java.util.zip.ZipFile
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 
 /* ---------- LOCK ---------- */
 @Composable
@@ -89,12 +95,51 @@ fun LockScreen(pm: PinManager, onUnlocked: () -> Unit) {
         else -> "Masukkan kembali PIN yang baru dibuat"
     }
 
+    fun getOrCreateSecretKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = keyStore.getKey("privatevault_bio_key", null) as? SecretKey
+        if (existing != null) return existing
+
+        val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        val spec = KeyGenParameterSpec.Builder(
+            "privatevault_bio_key",
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_CBC)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_PKCS7)
+            .setUserAuthenticationRequired(true)
+            .build()
+        keyGenerator.init(spec)
+        return keyGenerator.generateKey()
+    }
+
+    fun createCipher(): Cipher {
+        val cipher = Cipher.getInstance(
+            "${KeyProperties.KEY_ALGORITHM_AES}/${KeyProperties.BLOCK_MODE_CBC}/${KeyProperties.ENCRYPTION_PADDING_PKCS7}"
+        )
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+        return cipher
+    }
+
     fun bio() {
         val a = ctx as? FragmentActivity ?: return
+        val cipher = try { createCipher() } catch (_: Exception) { return }
         val p = BiometricPrompt(a, ContextCompat.getMainExecutor(a), object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) = onUnlocked()
+            override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) {
+                val authCipher = r.cryptoObject?.cipher ?: return
+                try {
+                    authCipher.doFinal("unlock".toByteArray())
+                    onUnlocked()
+                } catch (_: Exception) {
+                    // Do not unlock when cryptographic proof fails.
+                }
+            }
         })
-        p.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("Buka Dhika App").setNegativeButtonText("Gunakan PIN").build())
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Buka Dhika App")
+            .setNegativeButtonText("Gunakan PIN")
+            .build()
+        p.authenticate(promptInfo, BiometricPrompt.CryptoObject(cipher))
     }
     LaunchedEffect(Unit) { if (!setup && pm.biometric && canBio) bio() }
 
