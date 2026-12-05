@@ -32,7 +32,7 @@ android {
 }
 dependencies {
     constraints {
-        implementation("com.google.guava:guava:33.7.2-android") {
+        implementation("com.google.guava:guava:33.8.0-android") {
             because("Fixes GHSA-xxph-c9ww-hj94 in the Guava dependency pulled in by Media3")
         }
     }
