@@ -42,6 +42,9 @@ jobs:
         with:
           gradle-version: 8.9
 
+      - name: Run debug unit tests
+        run: gradle :app:testDebugUnitTest --stacktrace
+
       # Pull requests, branch pushes, and manual runs build a test APK only.
       - name: Build debug APK
         if: ${{ github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v') }}
