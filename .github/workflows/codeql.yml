@@ -42,6 +42,7 @@ jobs:
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: 8.9
+          cache-disabled: true
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
@@ -50,7 +51,7 @@ jobs:
           build-mode: manual
 
       - name: Build project for CodeQL
-        run: gradle :app:assembleDebug --stacktrace
+        run: gradle --no-daemon --no-build-cache --rerun-tasks :app:assembleDebug --stacktrace
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
