@@ -47,6 +47,10 @@ jobs:
         if: ${{ github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v') }}
         run: gradle :app:assembleDebug --stacktrace
 
+      - name: Run debug unit tests
+        if: ${{ github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v') }}
+        run: gradle :app:testDebugUnitTest --stacktrace
+
       - name: Upload debug APK
         if: ${{ github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
