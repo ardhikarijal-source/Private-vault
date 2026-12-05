@@ -45,7 +45,7 @@ jobs:
           cache-disabled: true
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: java-kotlin
           build-mode: manual
@@ -54,4 +54,4 @@ jobs:
         run: gradle --no-daemon --no-build-cache --rerun-tasks :app:assembleDebug --stacktrace
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
