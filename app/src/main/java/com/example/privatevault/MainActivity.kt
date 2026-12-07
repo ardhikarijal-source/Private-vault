@@ -131,7 +131,7 @@ class MainActivity : FragmentActivity() {
                         LaunchedEffect(screen) {
                             if (rootTab) entry.animateTo(1f, androidx.compose.animation.core.tween(120))
                         }
-                        Box(Modifier.fillMaxSize().padding(outerPadding).graphicsLayer { alpha = entry.value }) {
+                        Box(Modifier.fillMaxSize().padding(outerPadding).skyBackdrop().graphicsLayer { alpha = entry.value }) {
                             when (val s = screen) {
                                 Screen.Home -> HomeScreen(repo, version,
                                     { screen = Screen.Folder(it) },
@@ -147,7 +147,7 @@ class MainActivity : FragmentActivity() {
                                         rootScrollIndex = index; rootScrollOffset = offset
                                         screen = Screen.View(files, files.indexOfFirst { it.file == file.file }.coerceAtLeast(0), Screen.RootFiles)
                                     },
-                                    changed, rootScrollIndex, rootScrollOffset, rootFiles = true, onHome = { screen = Screen.Home }, onRootFiles = { screen = Screen.RootFiles },
+                                    changed, rootScrollIndex, rootScrollOffset, rootFiles = true, requestImport = requestImport, onImportHandled = { requestImport = false }, onHome = { screen = Screen.Home }, onRootFiles = { screen = Screen.RootFiles },
                                     onFav = { screen = Screen.Fav }, onSettings = { screen = Screen.Settings },
                                     catalog = catalog, clipboard = clipboard, onClipboardChange = { clipboard = it }, showBottomNav = false)
                                 Screen.Fav -> FolderScreen(repo, null, version, { screen = Screen.Home },
