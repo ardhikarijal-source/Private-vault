@@ -162,7 +162,7 @@ fun LockScreen(pm: PinManager, onUnlocked: () -> Unit) {
                             .background(Color(0x332E79D5)).border(1.dp, Color(0x557BAEF5), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Lock, null, tint = Color(0xFFB8D7FF), modifier = Modifier.size(22.dp))
+                        VaultPet(pin.length, "🐱")
                     }
                     Spacer(Modifier.height(14.dp))
                     androidx.compose.animation.AnimatedContent(
@@ -478,7 +478,7 @@ private fun FolderInfoDialog(folder: File, onDismiss: () -> Unit) {
 /* ---------- HOME ---------- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, onFile: (VaultFile, List<VaultFile>) -> Unit, onFav: () -> Unit, onSettings: () -> Unit, onTrash: () -> Unit, onRootFiles: () -> Unit, onChanged: () -> Unit, showBottomNav: Boolean = true, onOpenSearch: () -> Unit = {}) {
+fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, onFile: (VaultFile, List<VaultFile>) -> Unit, onFav: () -> Unit, onSettings: () -> Unit, onTrash: () -> Unit, onRootFiles: () -> Unit, onChanged: () -> Unit, showBottomNav: Boolean = true, onOpenSearch: () -> Unit = {}, requestImport: Boolean = false, onImportHandled: () -> Unit = {}) {
     // Baca daftar file di thread IO (bukan di main thread); data lama tetap tampil selama memuat ulang.
     val home by produceState<HomeData?>(null, version) {
         value = withContext(Dispatchers.IO) {
@@ -521,6 +521,9 @@ fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, on
     val picker = rememberLauncherForActivityResult(PickDocsForMove()) { uris: List<Uri> ->
         val f = target ?: repo.folders().firstOrNull() ?: repo.rootFolder()
         if (uris.isNotEmpty()) scope.launch {
+            importDone = 0
+            importTotal = uris.size
+            importName = ""
             importCancelSignal.set(false); cancelImport = false; importHidden = false; importing = true
             try {
                 val r = withContext(Dispatchers.IO) {
@@ -535,6 +538,19 @@ fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, on
         }
     }
     fun launchPicker(dest: File) { target = dest; ExternalFlow.active = true; picker.launch(arrayOf("*/*")) }
+    fun addFiles() {
+        when (folders.size) {
+            0 -> { android.widget.Toast.makeText(ctx, "Buat folder dulu untuk menyimpan file", android.widget.Toast.LENGTH_SHORT).show(); newDialog = true }
+            1 -> launchPicker(folders[0])
+            else -> chooseDest = true
+        }
+    }
+    LaunchedEffect(requestImport, home != null) {
+        if (requestImport && home != null) {
+            onImportHandled()
+            addFiles()
+        }
+    }
     Scaffold(containerColor = Bg,
         topBar = { if (selectedFiles.isNotEmpty()) TopAppBar(title = { Text("${selectedFiles.size} dipilih") },
             navigationIcon = { IconButton(onClick = { selectedFiles.clear() }) { Icon(Icons.Default.Close, "Batal pilih") } },
@@ -543,12 +559,8 @@ fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, on
                 IconButton(onClick = { selectedFiles.forEach { repo.setFav(it, true) }; selectedFiles.clear(); onChanged() }) { Icon(Icons.Default.Favorite, "Favorit") }
                 IconButton(onClick = { val chosen = selectedFiles.toList(); selectedFiles.clear(); scope.launch { withContext(Dispatchers.IO) { chosen.forEach(repo::delete) }; onChanged() } }) { Icon(Icons.Default.Delete, "Pindahkan ke Sampah") }
             }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg)) },
-        floatingActionButton = { ExtendedFloatingActionButton(onClick = {
-            when (folders.size) {
-                0 -> { android.widget.Toast.makeText(ctx, "Buat folder dulu untuk menyimpan file", android.widget.Toast.LENGTH_SHORT).show(); newDialog = true }
-                1 -> launchPicker(folders[0])
-                else -> chooseDest = true
-            }
+        floatingActionButton = { if (showBottomNav) ExtendedFloatingActionButton(onClick = {
+            addFiles()
         }, expanded = listState.isScrollingUp(), containerColor = Accent, contentColor = Color.White,
             icon = { Icon(Icons.Default.Add, null) }, text = { Text("Tambah") }) },
         bottomBar = { if (showBottomNav) NavigationBar(
@@ -657,7 +669,7 @@ fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, on
             item { Spacer(Modifier.height(80.dp)) }
         }
     }
-    if (importing && !importHidden) AlertDialog(onDismissRequest = { importHidden = true }, title = { Text("Mengimpor file") },
+    if (importing && !importHidden) AlertDialog(onDismissRequest = { importHidden = true }, icon = { VaultPet(importDone, "🐈", waiting = true) }, title = { Text("Mengimpor file") },
         text = { Column { LinearProgressIndicator(progress = { if (importTotal == 0) 0f else importDone.toFloat() / importTotal }, Modifier.fillMaxWidth()); Text("$importDone dari $importTotal file\n$importName", color = Muted) } },
         confirmButton = { ConfirmButton("Sembunyikan") { importHidden = true } },
         dismissButton = { CancelButton(if (cancelImport) "Membatalkan…" else "Batal", enabled = !cancelImport) { importCancelSignal.set(true); cancelImport = true } })
@@ -709,7 +721,7 @@ fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, on
         )
     }
     infoFile?.let { FileInfoDialog(it) { infoFile = null } }
-    deleteFile?.let { file -> AlertDialog(onDismissRequest = { deleteFile = null }, title = { Text("Hapus file?") }, text = { Text("File akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFile = null; scope.launch { withContext(Dispatchers.IO) { repo.delete(file) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { deleteFile = null } }) }
+    deleteFile?.let { file -> AlertDialog(onDismissRequest = { deleteFile = null }, icon = { VaultPet(Unit, "🐱") }, title = { Text("Hapus file?") }, text = { Text("File akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFile = null; scope.launch { withContext(Dispatchers.IO) { repo.delete(file) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { deleteFile = null } }) }
     actionFolder?.let { folder ->
         AlertDialog(
             onDismissRequest = { actionFolder = null },
@@ -733,7 +745,7 @@ fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, on
         }
     } }
     infoFolder?.let { FolderInfoDialog(it) { infoFolder = null } }
-    deleteFolder?.let { folder -> AlertDialog(onDismissRequest = { deleteFolder = null }, title = { Text("Hapus folder?") }, text = { Text("Isi folder akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFolder = null; scope.launch { withContext(Dispatchers.IO) { repo.deleteFolder(folder) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { deleteFolder = null } }) }
+    deleteFolder?.let { folder -> AlertDialog(onDismissRequest = { deleteFolder = null }, icon = { VaultPet(Unit, "🐱") }, title = { Text("Hapus folder?") }, text = { Text("Isi folder akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFolder = null; scope.launch { withContext(Dispatchers.IO) { repo.deleteFolder(folder) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { deleteFolder = null } }) }
 }
 private val Color0d = androidx.compose.ui.graphics.Color(0xCC0D1527)
 
@@ -808,6 +820,9 @@ fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, onBack: () 
     val picker = rememberLauncherForActivityResult(PickDocsForMove()) { uris ->
         val destination = folder ?: if (rootFiles) repo.rootFolder() else null
         if (uris.isNotEmpty()) destination?.let { f -> scope.launch {
+            importDone = 0
+            importTotal = uris.size
+            importName = ""
             importCancelSignal.set(false); cancelImport = false; importHidden = false; importing = true
             try {
                 val r = withContext(Dispatchers.IO) {
@@ -927,7 +942,7 @@ fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, onBack: () 
             }
         }
     }
-    if (importing && !importHidden) AlertDialog(onDismissRequest = { importHidden = true }, title = { Text("Mengimpor file") },
+    if (importing && !importHidden) AlertDialog(onDismissRequest = { importHidden = true }, icon = { VaultPet(importDone, "🐈", waiting = true) }, title = { Text("Mengimpor file") },
         text = { Column { LinearProgressIndicator(progress = { if (importTotal == 0) 0f else importDone.toFloat() / importTotal }, Modifier.fillMaxWidth()); Text("$importDone dari $importTotal file\n$importName", color = Muted) } },
         confirmButton = { ConfirmButton("Sembunyikan") { importHidden = true } },
         dismissButton = { CancelButton(if (cancelImport) "Membatalkan…" else "Batal", enabled = !cancelImport) { importCancelSignal.set(true); cancelImport = true } })
@@ -935,7 +950,7 @@ fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, onBack: () 
         "Impor berjalan · $importDone dari $importTotal · Tampilkan",
         if (importTotal == 0) null else importDone.toFloat() / importTotal
     ) { importHidden = false }
-    if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Konfirmasi Hapus") }, text = { Text("${sel.size} file akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { val selected = sel.toList(); sel.clear(); confirmDelete = false; scope.launch { withContext(Dispatchers.IO) { selected.forEach(repo::delete) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { confirmDelete = false } })
+    if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, icon = { VaultPet(Unit, "🐱") }, title = { Text("Konfirmasi Hapus") }, text = { Text("${sel.size} file akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { val selected = sel.toList(); sel.clear(); confirmDelete = false; scope.launch { withContext(Dispatchers.IO) { selected.forEach(repo::delete) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { confirmDelete = false } })
     if (rename && folder != null) NameDialog("Ubah Nama", folder.name) { n -> rename = false; if (n != null) { if (repo.renameFolder(folder, n)) { onChanged(); onBack() } else android.widget.Toast.makeText(ctx, "Nama folder tidak valid atau sudah ada", android.widget.Toast.LENGTH_SHORT).show() } }
     if (moveDlg) AlertDialog({ moveDlg = false }, title = { Text("Pindahkan ke") }, confirmButton = {},
         text = { Column { repo.folders().filter { it != folder }.forEach { d -> Button({
@@ -958,10 +973,10 @@ fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, onBack: () 
         )
     }
     infoFile?.let { FileInfoDialog(it) { infoFile = null } }
-    deleteFile?.let { file -> AlertDialog(onDismissRequest = { deleteFile = null }, title = { Text("Hapus file?") }, text = { Text("File akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFile = null; scope.launch { withContext(Dispatchers.IO) { repo.delete(file) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { deleteFile = null } }) }
+    deleteFile?.let { file -> AlertDialog(onDismissRequest = { deleteFile = null }, icon = { VaultPet(Unit, "🐱") }, title = { Text("Hapus file?") }, text = { Text("File akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFile = null; scope.launch { withContext(Dispatchers.IO) { repo.delete(file) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { deleteFile = null } }) }
 
     if (infoFolder && folder != null) FolderInfoDialog(folder) { infoFolder = false }
-    if (deleteFolder && folder != null) AlertDialog(onDismissRequest = { deleteFolder = false }, title = { Text("Hapus folder?") }, text = { Text("Isi folder akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFolder = false; scope.launch { withContext(Dispatchers.IO) { repo.deleteFolder(folder) }; onChanged(); onBack() } } }, dismissButton = { CancelButton("Tidak") { deleteFolder = false } })
+    if (deleteFolder && folder != null) AlertDialog(onDismissRequest = { deleteFolder = false }, icon = { VaultPet(Unit, "🐱") }, title = { Text("Hapus folder?") }, text = { Text("Isi folder akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFolder = false; scope.launch { withContext(Dispatchers.IO) { repo.deleteFolder(folder) }; onChanged(); onBack() } } }, dismissButton = { CancelButton("Tidak") { deleteFolder = false } })
     if (sortSheet) SortSheet(
         current = sortSpec,
         onChange = { new ->
@@ -1128,7 +1143,7 @@ fun TrashScreen(repo: VaultRepository, onBack: () -> Unit, onChanged: () -> Unit
             }
         } }
     }
-    if (confirmBulk) AlertDialog(onDismissRequest = { confirmBulk = false }, title = { Text("Hapus beberapa file?") }, text = { Text("${selected.size} file akan dihapus permanen dan tidak dapat dipulihkan.") },
+    if (confirmBulk) AlertDialog(onDismissRequest = { confirmBulk = false }, icon = { VaultPet(Unit, "🐱") }, title = { Text("Hapus beberapa file?") }, text = { Text("${selected.size} file akan dihapus permanen dan tidak dapat dipulihkan.") },
         confirmButton = { ConfirmButton("Hapus permanen", destructive = true) { val paths = selected.toSet(); items.filter { it.file.absolutePath in paths }.forEach(repo::permanentlyDelete); selected.clear(); confirmBulk = false; version++ } },
         dismissButton = { CancelButton("Batal") { confirmBulk = false } })
 }
