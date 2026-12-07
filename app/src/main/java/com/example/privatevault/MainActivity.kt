@@ -120,7 +120,7 @@ class MainActivity : FragmentActivity() {
                     var requestImport by remember { mutableStateOf(false) }
                     val rootTab = screen == Screen.Home || screen == Screen.RootFiles || screen == Screen.Fav || screen == Screen.Settings
                     Scaffold(
-                        containerColor = androidx.compose.ui.graphics.Color(0xFF0B1220),
+                        containerColor = Bg,
                         bottomBar = {
                             if (rootTab) VaultNavigation(screen, { requestImport = false; screen = it }) {
                                 requestImport = true
