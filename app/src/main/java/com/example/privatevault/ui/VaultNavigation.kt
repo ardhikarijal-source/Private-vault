@@ -35,13 +35,13 @@ private val destinations = listOf(
 internal fun VaultNavigation(screen: Screen, select: (Screen) -> Unit, add: () -> Unit) {
     Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(Modifier.weight(1f), shape = CircleShape, color = Color(0xFF202C42)) {
+        Surface(Modifier.weight(1f), shape = CircleShape, color = Card2) {
             Row(Modifier.selectableGroup().horizontalScroll(rememberScrollState()).padding(4.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly) {
                 destinations.forEach { (page, label, icon) ->
                     val active = page == screen
                     val ink = if (active) Color(0xFF17223A) else Color(0xFFCFD9EA)
-                    Row(Modifier.clip(CircleShape).background(if (active) Color(0xFFDDDBFF) else Color.Transparent)
+                    Row(Modifier.clip(CircleShape).background(if (active) Accent else Color.Transparent)
                         .selectable(active, role = Role.Tab) { select(page) }
                         .animateContentSize().sizeIn(minHeight = 48.dp, minWidth = 48.dp).padding(horizontal = 9.dp),
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -52,7 +52,7 @@ internal fun VaultNavigation(screen: Screen, select: (Screen) -> Unit, add: () -
                 }
             }
         }
-        if (screen == Screen.Home) FloatingActionButton(add, shape = CircleShape, containerColor = Color(0xFF68DEE5)) {
+        if (screen == Screen.Home) FloatingActionButton(add, shape = androidx.compose.foundation.shape.RoundedCornerShape(19.dp), containerColor = Color(0xFFFFCA98)) {
             Icon(Icons.Default.Add, "Tambah file", tint = Color(0xFF003B4C))
         }
     }

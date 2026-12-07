@@ -1,5 +1,7 @@
 package com.example.privatevault.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,8 +41,12 @@ private val DangerText = Color(0xFFFF6B73)
 
 @Composable
 fun ConfirmButton(text: String, destructive: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val corner by animateDpAsState(if (pressed) 9.dp else 20.dp, label = "Sudut tombol")
     Button(
-        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(22.dp),
+        onClick = onClick, enabled = enabled, interactionSource = interaction,
+        shape = RoundedCornerShape(topStart = corner, topEnd = corner, bottomStart = corner, bottomEnd = 8.dp),
         colors = if (destructive) ButtonDefaults.buttonColors(containerColor = Danger, contentColor = Color.White)
                  else ButtonDefaults.buttonColors()
     ) { Text(text) }
@@ -48,7 +54,7 @@ fun ConfirmButton(text: String, destructive: Boolean = false, enabled: Boolean =
 
 @Composable
 fun CancelButton(text: String = "Batal", enabled: Boolean = true, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(22.dp)) { Text(text) }
+    OutlinedButton(onClick = onClick, enabled = enabled, shape = androidx.compose.foundation.shape.CircleShape) { Text(text) }
 }
 
 @Composable

@@ -426,7 +426,7 @@ internal class VaultCatalog {
     internal val lists = mutableMapOf<String, List<VaultFile>>()
 }
 
-internal class HomeData(val media: List<VaultFile>, val folders: List<File>, val counts: Map<File, Int>, val covers: Map<File, VaultFile?>)
+internal class HomeData(val media: List<VaultFile>, val folders: List<File>, val counts: Map<File, Int>, val covers: Map<File, VaultFile?>, val byType: Map<MediaType?, List<VaultFile>>)
 
 @Composable
 private fun FileInfoDialog(file: VaultFile, onDismiss: () -> Unit) {
@@ -471,11 +471,12 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
     LaunchedEffect(catalog, refreshId) {
         try {
             val snapshot = catalog.home?.takeUnless { refreshing } ?: withContext(Dispatchers.IO) {
-            val fs = repo.folders(); val everything = repo.allFiles()
+            val fs = repo.folders(); val everything = repo.allFiles(fs)
             val byFolder = everything.groupBy { it.file.parentFile }
             HomeData(everything, fs,
                 fs.associateWith { d -> byFolder[d]?.size ?: 0 },
-                fs.associateWith { d -> byFolder[d]?.firstOrNull { it.type != MediaType.COMIC } ?: byFolder[d]?.firstOrNull() })
+                fs.associateWith { d -> byFolder[d]?.firstOrNull { it.type != MediaType.COMIC } ?: byFolder[d]?.firstOrNull() },
+                everything.groupBy { it.type })
             }
             catalog.home = snapshot
             home = snapshot
@@ -493,9 +494,10 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
     }
     val all = home?.media ?: emptyList()
     val folders = home?.folders ?: emptyList()
-    val typeCounts = remember(all) { all.groupingBy { it.type }.eachCount() }
-    val cols = (LocalConfiguration.current.screenWidthDp / 92).coerceIn(4, 10) // lebih banyak kolom saat landscape
-    val shown = remember(all, cols) { all.take(cols * 4).chunked(cols) }
+    var filterName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val visibleMedia = if (filterName == null) all else home?.byType?.get(MediaType.valueOf(filterName!!)).orEmpty()
+    val cols = (LocalConfiguration.current.screenWidthDp / 115).coerceIn(3, 8)
+    val shown = remember(visibleMedia, cols) { visibleMedia.take(cols * 4).chunked(cols) }
     var chooseDest by remember { mutableStateOf(false) }
     var newDialog by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
@@ -564,7 +566,7 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
             icon = { Icon(Icons.Default.Add, null) }, text = { Text("Tambah") }) },
         bottomBar = { if (showBottomNav) NavigationBar(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp).clip(RoundedCornerShape(26.dp))
-                .border(1.dp, Color(0x665F79A8), RoundedCornerShape(26.dp)),
+                .border(1.dp, Color(0x66708D7D), RoundedCornerShape(26.dp)),
             containerColor = Color(0xFF0D1527)
         ) {
                 NavigationBarItem(true, {}, { Icon(Icons.Default.Home, null) }, label = { Text("Beranda") })
@@ -576,87 +578,49 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = {
             if (!refreshing) { refreshing = true; refreshId++ }
         }, modifier = Modifier.fillMaxSize().padding(pad)) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF10234A), Bg, Color(0xFF080E19)))).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Bg, Bg, Card))).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (refreshing) item { Row(verticalAlignment = Alignment.CenterVertically) { VaultMark(refreshId); Text("Memperbarui brankas…") } }
-            item {
-                Row(Modifier.padding(top = 18.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(remember { greetingNow() }.uppercase(), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                        Row(verticalAlignment = Alignment.CenterVertically) { Image(painterResource(R.drawable.vault_mark), null, Modifier.size(32.dp)); Spacer(Modifier.width(8.dp)); Text("Dhika Vault", fontSize = 25.sp, fontWeight = FontWeight.Bold) }
-                        Text("Semua file aman, dalam satu tempat", color = Muted, fontSize = 12.sp)
-                    }
-                    IconButton(onTrash, modifier = Modifier.glassSurface(RoundedCornerShape(50.dp)).size(46.dp)) { Icon(Icons.Default.DeleteOutline, "Sampah") }
+            item(key = "cover", contentType = "cover") {
+                VaultDashboardHeader(all.size, folders.size, home != null, onOpenSearch, onFav, onTrash)
+            }
+            item(key = "folders-heading", contentType = "heading") {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Folder saya", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = { newDialog = true }) { Icon(Icons.Default.Add, null); Text("Buat folder") }
                 }
             }
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(Triple("Foto", MediaType.PHOTO, Icons.Default.Image), Triple("Video", MediaType.VIDEO, Icons.Default.PlayCircle), Triple("Komik", MediaType.COMIC, Icons.Default.MenuBook)).forEach { (n, t, icon) ->
-                        // Angka naik perlahan saat data selesai dimuat.
-                        val animated by animateIntAsState(typeCounts[t] ?: 0, tween(700))
-                        Column(Modifier.weight(1f).glassSurface(RoundedCornerShape(18.dp)).padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0x332F7BFF)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = Accent, modifier = Modifier.size(19.dp)) }
-                            Spacer(Modifier.height(8.dp))
-                            Text("$animated", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text(n, color = Muted, fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-            item {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card)
-                        .border(1.dp, Line, RoundedCornerShape(18.dp)).clickable { onOpenSearch() }
-                        .padding(horizontal = 16.dp, vertical = 15.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.Search, null, tint = Muted)
-                    Spacer(Modifier.width(12.dp))
-                    Text("Cari file atau folder…", color = Muted, modifier = Modifier.weight(1f))
-                }
-            }
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Folder Saya", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-                        Text("Akses cepat ke koleksi pribadi", color = Muted, fontSize = 11.sp)
-                    }
-                    Text("${folders.size} folder", color = Muted, fontSize = 11.sp)
-                }
-            }
-            item {
+            if (folders.isNotEmpty()) item(key = "folder-strip", contentType = "folder-strip") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(folders, key = { it.absolutePath }) { f ->
+                    items(folders, key = { it.absolutePath }, contentType = { "folder" }) { f ->
                         val cover = home?.covers?.get(f)
-                        Column(Modifier.width(124.dp).glassSurface(RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp))
+                        Column(Modifier.width(152.dp).glassSurface(RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp))
                             .bouncyClick(onClick = { onFolder(f) }, onLongClick = { actionFolder = f })) {
-                            Box(Modifier.fillMaxWidth().height(86.dp).background(Brush.linearGradient(listOf(Color(0xFF1B2D57), Color(0xFF0F1A33)))), contentAlignment = Alignment.Center) {
+                            Box(Modifier.fillMaxWidth().height(104.dp).background(Brush.linearGradient(listOf(Color(0xFF345344), Color(0xFF1B2923)))), contentAlignment = Alignment.Center) {
                                 if (cover != null) FolderCover(repo, cover) else Icon(Icons.Default.Folder, null, tint = Accent, modifier = Modifier.size(38.dp))
                                 Text("${home?.counts?.get(f) ?: 0}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color(0x99000000), RoundedCornerShape(10.dp)).padding(horizontal = 7.dp, vertical = 2.dp))
                             }
                             Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                                 Text(f.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                Text("${home?.counts?.get(f) ?: 0} item", fontSize = 11.sp, color = Muted)
+                                
                             }
                         }
                     }
-                    item {
-                        Column(Modifier.width(124.dp).height(136.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, Color(0x665F79A8), RoundedCornerShape(18.dp))
-                            .bouncyClick(onClick = { newDialog = true }), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0x332F7BFF)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, null, tint = Accent) }
-                            Spacer(Modifier.height(8.dp))
-                            Text("Folder Baru", fontSize = 12.sp, color = Muted)
-                        }
+                }
+            }
+            item(key = "recent-heading", contentType = "heading") {
+                Text("Media terbaru", style = MaterialTheme.typography.titleLarge)
+            }
+            item(key = "filters", contentType = "filters") {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(null to "Semua", MediaType.PHOTO to "Foto", MediaType.VIDEO to "Video", MediaType.COMIC to "Komik").forEach { (type, label) ->
+                        FilterChip(selected = filterName == type?.name, onClick = { filterName = type?.name },
+                            label = { Text(label) }, shape = CircleShape)
                     }
                 }
             }
-            item {
-                Column {
-                    Text("Media Terbaru", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-                    Text("Lanjutkan membuka foto, video, dan komik", color = Muted, fontSize = 11.sp)
-                }
-            }
-            if (home != null && shown.isEmpty()) item {
+            if (home != null && all.isNotEmpty() && shown.isEmpty()) item { Text("Belum ada file dalam kategori ini.", color = Muted) }
+            if (home != null && all.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(painterResource(R.drawable.vault_mark), null, Modifier.size(48.dp))
                     Spacer(Modifier.height(8.dp))
@@ -668,8 +632,8 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
                     }
                 }
             }
-            items(shown) { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { file -> Thumb(repo, file, Modifier.weight(1f), selected = if (selectedFiles.isNotEmpty()) selectedFiles.contains(file) else null, onToggle = { if (selectedFiles.contains(file)) selectedFiles.remove(file) else selectedFiles.add(file) }, onLongClick = { if (selectedFiles.isEmpty()) actionFile = file else if (file !in selectedFiles) selectedFiles.add(file) }) { if (selectedFiles.isNotEmpty()) { if (selectedFiles.contains(file)) selectedFiles.remove(file) else selectedFiles.add(file) } else onFile(file, all) } }; repeat(cols - row.size) { Spacer(Modifier.weight(1f)) } }
+            items(shown, key = { it.first().file.absolutePath }, contentType = { "media-row" }) { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { file -> Thumb(repo, file, Modifier.weight(1f), selected = if (selectedFiles.isNotEmpty()) selectedFiles.contains(file) else null, onToggle = { if (selectedFiles.contains(file)) selectedFiles.remove(file) else selectedFiles.add(file) }, onLongClick = { if (selectedFiles.isEmpty()) actionFile = file else if (file !in selectedFiles) selectedFiles.add(file) }) { if (selectedFiles.isNotEmpty()) { if (selectedFiles.contains(file)) selectedFiles.remove(file) else selectedFiles.add(file) } else onFile(file, visibleMedia) } }; repeat(cols - row.size) { Spacer(Modifier.weight(1f)) } }
             }
             item { Spacer(Modifier.height(80.dp)) }
         }
@@ -759,7 +723,7 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
     infoFolder?.let { FolderInfoDialog(it) { infoFolder = null } }
     deleteFolder?.let { folder -> VaultDialog(onDismissRequest = { deleteFolder = null }, icon = { Icon(Icons.Default.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) }, title = { Text("Hapus folder?") }, text = { Text("Isi folder akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFolder = null; scope.launch { withContext(Dispatchers.IO) { repo.deleteFolder(folder) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { deleteFolder = null } }) }
 }
-private val Color0d = androidx.compose.ui.graphics.Color(0xCC0D1527)
+private val Color0d = androidx.compose.ui.graphics.Color(0xEE18251E)
 
 private fun Modifier.glassSurface(shape: RoundedCornerShape = RoundedCornerShape(20.dp)): Modifier =
     this.clip(shape)
@@ -901,7 +865,7 @@ internal fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, on
         bottomBar = {
             if (showBottomNav && (folder == null || rootFiles)) NavigationBar(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp).clip(RoundedCornerShape(26.dp))
-                    .border(1.dp, Color(0x665F79A8), RoundedCornerShape(26.dp)),
+                    .border(1.dp, Color(0x66708D7D), RoundedCornerShape(26.dp)),
                 containerColor = Color0d
             ) {
                 NavigationBarItem(false, onHome, { Icon(Icons.Default.Home, null) }, label = { Text("Beranda") })
