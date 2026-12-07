@@ -132,11 +132,11 @@ fun LockScreen(pm: PinManager, onUnlocked: () -> Unit) {
             }
         }
     }
-    val ink = Color(0xFF14364B)
+    val ink = MaterialTheme.colorScheme.onSurface
     Box(Modifier.fillMaxSize().skyBackdrop()
         .safeDrawingPadding().verticalScroll(rememberScrollState()).padding(18.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 380.dp).fillMaxWidth().shadow(10.dp, RoundedCornerShape(36.dp))
-            .background(Color(0xFFF9FDFF)).padding(horizontal = 12.dp, vertical = 24.dp),
+            .background(Card).padding(horizontal = 12.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -158,7 +158,7 @@ fun LockScreen(pm: PinManager, onUnlocked: () -> Unit) {
                         if (checking) "Memeriksa PIN…" else hint,
                         Modifier.padding(top = 6.dp),
                         fontSize = 13.sp,
-                        color = Color(0xFF486378),
+                        color = Muted,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                     Spacer(Modifier.height(22.dp))
@@ -267,7 +267,7 @@ private fun PinKey(onClick: () -> Unit, content: @Composable () -> Unit) {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Box(
         Modifier.size(62.dp).shadow(3.dp, CircleShape).clip(CircleShape)
-            .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFE3F2FA))))
+            .background(Brush.verticalGradient(listOf(Card, Card2)))
             .border(1.dp, Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x1AFFFFFF))), CircleShape)
             .bouncyClick(onClick = {
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
@@ -575,11 +575,22 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
                 NavigationBarItem(false, onSettings, { Icon(Icons.Default.Settings, null) }, label = { Text("Pengaturan") })
             }
         }) { pad ->
-        PullToRefreshBox(isRefreshing = refreshing, onRefresh = {
+        val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+        PullToRefreshBox(state = pull, indicator = {
+            if (refreshing || pull.distanceFraction > 0f) {
+                val rotation = if (refreshing) androidx.compose.animation.core.rememberInfiniteTransition(label = "Refresh")
+                    .animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(
+                        tween(750, easing = androidx.compose.animation.core.LinearEasing)), label = "Putaran").value
+                else pull.distanceFraction.coerceIn(0f, 1f) * 270f
+                Surface(Modifier.align(Alignment.TopCenter).padding(top = 6.dp), shape = CircleShape, shadowElevation = 4.dp) {
+                    Image(painterResource(R.drawable.vault_mark), "Memperbarui brankas",
+                        Modifier.size(46.dp).padding(8.dp).graphicsLayer { rotationZ = rotation })
+                }
+            }
+        }, isRefreshing = refreshing, onRefresh = {
             if (!refreshing) { refreshing = true; refreshId++ }
         }, modifier = Modifier.fillMaxSize().padding(pad)) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (refreshing) item { Row(verticalAlignment = Alignment.CenterVertically) { VaultMark(refreshId); Text("Memperbarui brankas…") } }
             item(key = "cover", contentType = "cover") {
                 VaultDashboardHeader(all.size, folders.size, home != null, onOpenSearch, onFav, onTrash)
             }
@@ -723,11 +734,11 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
     infoFolder?.let { FolderInfoDialog(it) { infoFolder = null } }
     deleteFolder?.let { folder -> VaultDialog(onDismissRequest = { deleteFolder = null }, icon = { Icon(Icons.Default.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) }, title = { Text("Hapus folder?") }, text = { Text("Isi folder akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFolder = null; scope.launch { withContext(Dispatchers.IO) { repo.deleteFolder(folder) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { deleteFolder = null } }) }
 }
-private val Color0d = androidx.compose.ui.graphics.Color(0xFFF1F9FF)
+private val Color0d get() = if (nightMode) Card else androidx.compose.ui.graphics.Color(0xFFF1F9FF)
 
 private fun Modifier.glassSurface(shape: RoundedCornerShape = RoundedCornerShape(20.dp)): Modifier =
     this.clip(shape)
-        .background(Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF5FBFF), Color(0xFFE8F5FC))))
+        .background(Brush.linearGradient(listOf(Card, Card2, Bg)))
         .border(1.dp, Brush.linearGradient(listOf(Color(0x99B9D2FF), Color(0x224F83D8), Color(0x667A91B8))), shape)
 
 @Composable
@@ -889,11 +900,12 @@ internal fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, on
                         onClipboardChange(emptyList())
                         onChanged()
                     }
-                }, modifier = Modifier.fillMaxWidth()) {
+                }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Default.ContentPaste, null)
                     Spacer(Modifier.width(8.dp))
                     Text("Tempel " + clipboard.size + " file")
                 }
+                IconButton(onClick = { onClipboardChange(emptyList()) }) { Icon(Icons.Default.Close, "Batalkan salin") }
             }
         }) { pad ->
         Column(Modifier.padding(pad)) {
@@ -1001,6 +1013,13 @@ fun SettingsScreen(pm: PinManager, repo: VaultRepository, onChanged: () -> Unit,
     var moveOrig by remember { mutableStateOf(repo.moveOriginals) }
     Scaffold(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground, topBar = { TopAppBar(title = { Text("Pengaturan") }, navigationIcon = { IconButton(onBack) { Icon(Icons.Default.ArrowBack, null) } }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)) }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Tema gelap", Modifier.weight(1f))
+                Switch(nightMode, onCheckedChange = {
+                    nightMode = it
+                    ctx.getSharedPreferences("appearance", 0).edit().putBoolean("dark", it).apply()
+                })
+            }
             Text("Keamanan", color = Muted, fontWeight = FontWeight.SemiBold)
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Card).clickable { pinDlg = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Lock, null, tint = Accent); Spacer(Modifier.width(12.dp)); Text("Ubah PIN", Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, null, tint = Muted)
@@ -1076,6 +1095,7 @@ fun SettingsScreen(pm: PinManager, repo: VaultRepository, onChanged: () -> Unit,
                 if (checkingUpdates) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 else Icon(Icons.Default.ChevronRight, null, tint = Muted)
             }
+            SupportLinks()
         }
     }
     if (pinDlg) {

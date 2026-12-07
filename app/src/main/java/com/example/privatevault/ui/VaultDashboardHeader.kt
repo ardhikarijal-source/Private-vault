@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun VaultDashboardHeader(count: Int, folders: Int, ready: Boolean, search: () -> Unit, favorites: () -> Unit, trash: () -> Unit) {
-    val ink = Color(0xFF15374D)
+    val ink = if (nightMode) Color(0xFFE4F5FF) else Color(0xFF15374D)
     Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Dhika Vault", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -28,7 +28,7 @@ internal fun VaultDashboardHeader(count: Int, folders: Int, ready: Boolean, sear
         }
         Column(
             Modifier.fillMaxWidth().background(
-                Brush.linearGradient(listOf(Color(0xFFD3EEFE), Color(0xFFE4F5FF), Color(0xFFF7FCFF))),
+                Brush.linearGradient(if (nightMode) listOf(Card2, Card, Bg) else listOf(Color(0xFFD3EEFE), Color(0xFFE4F5FF), Color(0xFFF7FCFF))),
                 RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 30.dp, bottomEnd = 10.dp)
             ).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -38,7 +38,7 @@ internal fun VaultDashboardHeader(count: Int, folders: Int, ready: Boolean, sear
                 Icon(Icons.Default.Lock, null, Modifier.size(28.dp), tint = ink)
             }
             Text(if (ready) "$count file  ·  $folders folder" else "Memuat koleksi…", color = ink)
-            Surface(onClick = search, color = Color(0xFFFFFFFF), shape = CircleShape) {
+            Surface(onClick = search, color = Card, shape = CircleShape) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Search, null, tint = ink)
                     Spacer(Modifier.width(10.dp))

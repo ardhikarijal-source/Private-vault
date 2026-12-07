@@ -84,7 +84,12 @@ fun ViewerScreen(repo: VaultRepository, files: List<VaultFile>, initialIndex: In
     var infoVisible by remember { mutableStateOf(false) }
     var favorite by remember(safeFiles[pager.currentPage].file.absolutePath) { mutableStateOf(repo.isFav(safeFiles[pager.currentPage])) }
     val export = rememberExportUi(repo, onChanged, onStarted = onBack)
+    var editing by remember { mutableStateOf<VaultFile?>(null) }
     val current = safeFiles[pager.currentPage]
+    editing?.let { item ->
+        PhotoEditor(repo, item, { editing = null }) { editing = null; onChanged(); onBack() }
+        return
+    }
     LaunchedEffect(pager.currentPage) { onPageChanged(safeFiles[pager.currentPage.coerceIn(0, safeFiles.lastIndex)]) }
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
@@ -186,7 +191,7 @@ fun ViewerScreen(repo: VaultRepository, files: List<VaultFile>, initialIndex: In
                     Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
                         .background(Color(0xCC111827), androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
                         .padding(horizontal = 10.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = {
@@ -194,14 +199,16 @@ fun ViewerScreen(repo: VaultRepository, files: List<VaultFile>, initialIndex: In
                         repo.setFav(current, favorite)
                         onChanged()
                     }) { Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favorit", tint = if (favorite) Color(0xFFFF6685) else Color.White) }
+                    IconButton(onClick = { export(listOf(current)) }, enabled = !Ops.running) {
+                        Icon(Icons.Default.FileDownload, "Keluarkan file", tint = Color.White)
+                    }
                     IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Hapus", tint = Color.White) }
                     IconButton(onClick = { infoVisible = true }) { Icon(Icons.Default.Info, "Informasi", tint = Color.White) }
                 }
-                FilledTonalButton(onClick = { export(listOf(current)) }, enabled = !Ops.running,
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 78.dp)) {
-                    Icon(Icons.Default.FileDownload, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Keluarkan file")
+                if (current.file.extension.lowercase() in setOf("jpeg", "jpg", "png")) {
+                    FilledTonalButton(onClick = { editing = current }, modifier = Modifier.align(Alignment.TopCenter).padding(top = 76.dp)) {
+                        Text("Edit foto")
+                    }
                 }
                 // Tombol putar layar (portrait <-> landscape), berguna saat rotasi otomatis di HP mati.
                 IconButton(

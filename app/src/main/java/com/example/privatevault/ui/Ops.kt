@@ -15,6 +15,8 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -176,14 +178,21 @@ private fun PasswordDialog(title: String, message: String, confirm: Boolean, don
     var pw by remember { mutableStateOf("") }
     var pw2 by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    val hide = androidx.compose.ui.text.input.PasswordVisualTransformation()
+    var visible by remember { mutableStateOf(false) }
+    val hide = if (visible) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation()
+    val eye: @Composable () -> Unit = {
+        IconButton(onClick = { visible = !visible }) {
+            Icon(if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                if (visible) "Sembunyikan password" else "Lihat password")
+        }
+    }
     val kb = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password)
     VaultDialog(onDismissRequest = { done(null) }, title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(message, color = Muted, fontSize = 13.sp)
-                OutlinedTextField(pw, { pw = it; error = null }, label = { Text("Password backup") }, singleLine = true, visualTransformation = hide, keyboardOptions = kb)
-                if (confirm) OutlinedTextField(pw2, { pw2 = it; error = null }, label = { Text("Ulangi password") }, singleLine = true, visualTransformation = hide, keyboardOptions = kb)
+                OutlinedTextField(pw, { pw = it; error = null }, label = { Text("Password backup") }, singleLine = true, visualTransformation = hide, trailingIcon = eye, keyboardOptions = kb)
+                if (confirm) OutlinedTextField(pw2, { pw2 = it; error = null }, label = { Text("Ulangi password") }, singleLine = true, visualTransformation = hide, trailingIcon = eye, keyboardOptions = kb)
                 error?.let { Text(it, color = androidx.compose.ui.graphics.Color(0xFFFF6B73), fontSize = 12.sp) }
             }
         },
