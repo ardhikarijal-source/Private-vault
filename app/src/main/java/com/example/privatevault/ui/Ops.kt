@@ -92,14 +92,12 @@ fun rememberExportUi(repo: VaultRepository, onChanged: () -> Unit = {}): (List<V
     val onChangedNow by rememberUpdatedState(onChanged)
     var pending by remember { mutableStateOf<List<VaultFile>?>(null) }
     pending?.let { files ->
-        AlertDialog(
+        VaultDialog(
             onDismissRequest = { pending = null },
             title = { Text("Pindahkan ke Downloads?") },
             text = { Text("${files.size} file akan dipindahkan ke Downloads/Dhika App. File yang berhasil dipindahkan akan dihapus dari brankas. Jika gagal, file tetap tersimpan di brankas.") },
             confirmButton = {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = { pending = null }, modifier = Modifier.weight(1f),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) { Text("Batal") }
                     Button(onClick = {
                         val chosen = pending.orEmpty()
                         pending = null
@@ -138,7 +136,7 @@ fun OpsHost() {
         onDispose { view.keepScreenOn = false }
     }
     if (title != null && Ops.progressVisible) {
-        AlertDialog(onDismissRequest = {}, title = {
+        VaultDialog(onDismissRequest = {}, title = {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text(title, modifier = Modifier.weight(1f))
                 IconButton(onClick = { Ops.hideProgress() }) { Icon(Icons.Default.Close, "Sembunyikan") }
@@ -163,7 +161,7 @@ fun OpsHost() {
     } else if (title != null) {
         ProgressChip("Proses berjalan · Tampilkan progres", Ops.progress) { Ops.showProgress() }
     } else if (result != null) {
-        AlertDialog(onDismissRequest = { Ops.result = null }, title = { Text("Selesai") }, text = { Text(result) },
+        VaultDialog(onDismissRequest = { Ops.result = null }, title = { Text("Selesai") }, text = { Text(result) },
             confirmButton = {
                 ConfirmButton("OK") { Ops.result = null }
             })
@@ -178,7 +176,7 @@ private fun PasswordDialog(title: String, message: String, confirm: Boolean, don
     var error by remember { mutableStateOf<String?>(null) }
     val hide = androidx.compose.ui.text.input.PasswordVisualTransformation()
     val kb = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password)
-    AlertDialog(onDismissRequest = { done(null) }, title = { Text(title) },
+    VaultDialog(onDismissRequest = { done(null) }, title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(message, color = Muted, fontSize = 13.sp)

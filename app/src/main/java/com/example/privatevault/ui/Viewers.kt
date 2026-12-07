@@ -109,7 +109,7 @@ fun ViewerScreen(repo: VaultRepository, files: List<VaultFile>, initialIndex: In
         activity?.requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
 
-    if (confirmDelete) AlertDialog(
+    if (confirmDelete) VaultDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Hapus file?") },
         text = { Text("File akan dipindahkan ke Sampah selama 30 hari.") },
@@ -119,7 +119,7 @@ fun ViewerScreen(repo: VaultRepository, files: List<VaultFile>, initialIndex: In
         } },
         dismissButton = { CancelButton("Batal") { confirmDelete = false } }
     )
-    if (infoVisible) AlertDialog(
+    if (infoVisible) VaultDialog(
         onDismissRequest = { infoVisible = false },
         title = { Text("Informasi File") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -562,7 +562,7 @@ private fun CbzCoverPicker(file: File, names: List<String>, initial: String, onP
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState(
         initialFirstVisibleItemIndex = (names.indexOf(initial).coerceAtLeast(0) / 3) * 3
     )
-    AlertDialog(
+    VaultDialog(
         onDismissRequest = onDismiss,
         title = { Text("Pilih sampul komik") },
         text = {

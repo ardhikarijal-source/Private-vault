@@ -58,7 +58,7 @@ fun sortFiles(list: List<VaultFile>, spec: SortSpec, typeRank: (VaultFile) -> In
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SortSheet(current: SortSpec, onChange: (SortSpec) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Card2) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Card, shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Text("Urutkan", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(14.dp))
@@ -75,9 +75,9 @@ fun SortSheet(current: SortSpec, onChange: (SortSpec) -> Unit, onDismiss: () -> 
                             .padding(vertical = 11.dp),
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(info.second, null, tint = if (active) Color.White else Muted, modifier = Modifier.size(18.dp))
+                        Icon(info.second, null, tint = if (active) MaterialTheme.colorScheme.onPrimary else Muted, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(info.first, color = if (active) Color.White else Muted, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                        Text(info.first, color = if (active) MaterialTheme.colorScheme.onPrimary else Muted, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                     }
                 }
             }

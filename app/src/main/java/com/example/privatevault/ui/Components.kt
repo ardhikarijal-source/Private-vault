@@ -34,13 +34,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Danger = Color(0xFFD64550)
+private val Danger = Color(0xFFAD3657)
 private val DangerText = Color(0xFFFF6B73)
 
 @Composable
 fun ConfirmButton(text: String, destructive: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     Button(
-        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(12.dp),
+        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(22.dp),
         colors = if (destructive) ButtonDefaults.buttonColors(containerColor = Danger, contentColor = Color.White)
                  else ButtonDefaults.buttonColors()
     ) { Text(text) }
@@ -48,14 +48,14 @@ fun ConfirmButton(text: String, destructive: Boolean = false, enabled: Boolean =
 
 @Composable
 fun CancelButton(text: String = "Batal", enabled: Boolean = true, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(12.dp)) { Text(text) }
+    OutlinedButton(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(22.dp)) { Text(text) }
 }
 
 @Composable
 fun ActionRow(icon: ImageVector, label: String, destructive: Boolean = false, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Card2).clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, null, tint = if (destructive) DangerText else Accent)
@@ -170,9 +170,23 @@ fun FastScrollbar(
             modifier = Modifier.align(Alignment.TopEnd)
                 .offset { IntOffset(-(trackWidth.roundToPx() + 8.dp.roundToPx()), (thumbTop + thumbPx / 2f - 18.dp.toPx()).roundToInt()) }
                 .wrapContentWidth(Alignment.End, unbounded = true)
-                .background(Color(0xEE1A2644), RoundedCornerShape(12.dp))
-                .border(1.dp, Accent, RoundedCornerShape(12.dp))
+                .background(Color(0xEE1A2644), RoundedCornerShape(22.dp))
+                .border(1.dp, Accent, RoundedCornerShape(22.dp))
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         )
     }
+}
+
+@Composable
+internal fun VaultDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null
+) {
+    AlertDialog(onDismissRequest = onDismissRequest, confirmButton = confirmButton, dismissButton = dismissButton,
+        title = title, text = text, icon = icon, shape = RoundedCornerShape(28.dp), containerColor = Card,
+        modifier = Modifier.border(1.dp, Line, RoundedCornerShape(28.dp)), tonalElevation = 6.dp)
 }

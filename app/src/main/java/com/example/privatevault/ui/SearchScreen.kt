@@ -257,7 +257,7 @@ fun SearchScreen(
         }
     }
 
-    if (confirmDelete) AlertDialog(
+    if (confirmDelete) VaultDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Pindahkan ${sel.size} file ke Sampah?") },
         text = { Text("File bisa dipulihkan dari menu Sampah.") },

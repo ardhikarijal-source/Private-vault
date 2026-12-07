@@ -41,7 +41,7 @@ internal fun VaultNavigation(screen: Screen, select: (Screen) -> Unit, add: () -
                 destinations.forEach { (page, label, icon) ->
                     val active = page == screen
                     val ink = if (active) Color(0xFF17223A) else Color(0xFFCFD9EA)
-                    Row(Modifier.clip(CircleShape).background(if (active) Color(0xFFE4EDFF) else Color.Transparent)
+                    Row(Modifier.clip(CircleShape).background(if (active) Color(0xFFDDDBFF) else Color.Transparent)
                         .selectable(active, role = Role.Tab) { select(page) }
                         .animateContentSize().sizeIn(minHeight = 48.dp, minWidth = 48.dp).padding(horizontal = 9.dp),
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -52,24 +52,21 @@ internal fun VaultNavigation(screen: Screen, select: (Screen) -> Unit, add: () -
                 }
             }
         }
-        if (screen == Screen.Home) FloatingActionButton(add, shape = CircleShape, containerColor = Color(0xFFFF918B)) {
-            Icon(Icons.Default.Add, "Tambah file", tint = Color(0xFF381514))
+        if (screen == Screen.Home) FloatingActionButton(add, shape = CircleShape, containerColor = Color(0xFF68DEE5)) {
+            Icon(Icons.Default.Add, "Tambah file", tint = Color(0xFF003B4C))
         }
     }
 }
 
 @Composable
-internal fun VaultPet(event: Any, face: String, waiting: Boolean = false) {
-    val bounce = remember { Animatable(0f) }
+internal fun VaultMark(event: Any) {
+    val lift = remember { Animatable(0f) }
     LaunchedEffect(event) {
-        bounce.snapTo(1f)
-        bounce.animateTo(0f, spring(dampingRatio = 0.45f))
+        lift.snapTo(1f)
+        lift.animateTo(0f, spring(dampingRatio = 0.6f))
     }
-    val tilt = if (waiting) rememberInfiniteTransition(label = "Kucing").animateFloat(
-        -8f, 8f, infiniteRepeatable(tween(520), RepeatMode.Reverse), label = "Goyangan"
-    ).value else 0f
-    Text(face, Modifier.clearAndSetSemantics { }.graphicsLayer {
-        translationY = -5.dp.toPx() * bounce.value
-        rotationZ = tilt
-    }, fontSize = 26.sp)
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(com.example.privatevault.R.drawable.vault_mark), null,
+        Modifier.size(42.dp).graphicsLayer { rotationZ = -9f * lift.value; translationY = -4.dp.toPx() * lift.value }
+    )
 }

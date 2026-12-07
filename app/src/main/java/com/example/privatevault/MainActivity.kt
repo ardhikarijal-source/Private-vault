@@ -10,6 +10,7 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -17,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.LaunchedEffect
@@ -115,6 +115,8 @@ class MainActivity : FragmentActivity() {
                 if (locked) {
                     LockScreen(pm) { locked = false }
                 } else {
+                    val catalog = remember(repo, version) { VaultCatalog() }
+                    val homeScroll = androidx.compose.foundation.lazy.rememberLazyListState()
                     var requestImport by remember { mutableStateOf(false) }
                     val rootTab = screen == Screen.Home || screen == Screen.RootFiles || screen == Screen.Fav || screen == Screen.Settings
                     Scaffold(
@@ -125,14 +127,18 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                     ) { outerPadding ->
-                        Box(Modifier.fillMaxSize().padding(outerPadding)) {
+                        val entry = remember(screen) { androidx.compose.animation.core.Animatable(if (rootTab) 0.92f else 1f) }
+                        LaunchedEffect(screen) {
+                            if (rootTab) entry.animateTo(1f, androidx.compose.animation.core.tween(120))
+                        }
+                        Box(Modifier.fillMaxSize().padding(outerPadding).graphicsLayer { alpha = entry.value }) {
                             when (val s = screen) {
                                 Screen.Home -> HomeScreen(repo, version,
                                     { screen = Screen.Folder(it) },
                                     { file, files -> screen = Screen.View(files, files.indexOfFirst { it.file == file.file }.coerceAtLeast(0), Screen.Home) },
                                     { screen = Screen.Fav }, { screen = Screen.Settings }, { screen = Screen.Trash }, { screen = Screen.RootFiles }, changed,
                                     showBottomNav = false,
-                                    requestImport = requestImport, onImportHandled = { requestImport = false },
+                                    catalog = catalog, listState = homeScroll, requestImport = requestImport, onImportHandled = { requestImport = false },
                                     onOpenSearch = { searchState.reset(); screen = Screen.Search })
                                 Screen.Settings -> SettingsScreen(pm, repo, changed, { screen = Screen.Home }, checkUpdatesManually, checkingUpdates)
                                 Screen.Trash -> TrashScreen(repo, { screen = Screen.Home }, changed)
@@ -143,7 +149,7 @@ class MainActivity : FragmentActivity() {
                                     },
                                     changed, rootScrollIndex, rootScrollOffset, rootFiles = true, onHome = { screen = Screen.Home }, onRootFiles = { screen = Screen.RootFiles },
                                     onFav = { screen = Screen.Fav }, onSettings = { screen = Screen.Settings },
-                                    clipboard = clipboard, onClipboardChange = { clipboard = it }, showBottomNav = false)
+                                    catalog = catalog, clipboard = clipboard, onClipboardChange = { clipboard = it }, showBottomNav = false)
                                 Screen.Fav -> FolderScreen(repo, null, version, { screen = Screen.Home },
                                     { file, files, index, offset ->
                                         favScrollIndex = index; favScrollOffset = offset
@@ -151,13 +157,13 @@ class MainActivity : FragmentActivity() {
                                     },
                                     changed, favScrollIndex, favScrollOffset, onHome = { screen = Screen.Home }, onRootFiles = { screen = Screen.RootFiles },
                                     onFav = { screen = Screen.Fav }, onSettings = { screen = Screen.Settings },
-                                    clipboard = clipboard, onClipboardChange = { clipboard = it }, showBottomNav = false)
+                                    catalog = catalog, clipboard = clipboard, onClipboardChange = { clipboard = it }, showBottomNav = false)
                                 is Screen.Folder -> FolderScreen(repo, s.dir, version, { screen = Screen.Home },
                                     { file, files, index, offset ->
                                         folderScrollIndex = index; folderScrollOffset = offset
                                         screen = Screen.View(files, files.indexOfFirst { it.file == file.file }.coerceAtLeast(0), s)
                                     }, changed, folderScrollIndex, folderScrollOffset,
-                                    clipboard = clipboard, onClipboardChange = { clipboard = it }, showBottomNav = false)
+                                    catalog = catalog, clipboard = clipboard, onClipboardChange = { clipboard = it }, showBottomNav = false)
                                 Screen.Search -> SearchScreen(searchState, repo, version, { searchState.reset(); screen = Screen.Home }, changed) { file, files ->
                                     screen = Screen.View(files, files.indexOfFirst { it.file == file.file }.coerceAtLeast(0), Screen.Search)
                                 }
@@ -168,7 +174,7 @@ class MainActivity : FragmentActivity() {
                     }
                     OpsHost() // dialog progres/hasil backup & pemulihan
                     availableUpdate?.let { update ->
-                        AlertDialog(
+                        VaultDialog(
                             onDismissRequest = { availableUpdate = null },
                             title = { Text("Pembaruan tersedia") },
                             text = { Text("Dhika App versi ${update.versionName} tersedia di GitHub Releases resmi.") },
