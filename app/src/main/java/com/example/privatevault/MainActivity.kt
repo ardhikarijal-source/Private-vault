@@ -115,20 +115,13 @@ class MainActivity : FragmentActivity() {
                 if (locked) {
                     LockScreen(pm) { locked = false }
                 } else {
+                    var requestImport by remember { mutableStateOf(false) }
                     val rootTab = screen == Screen.Home || screen == Screen.RootFiles || screen == Screen.Fav || screen == Screen.Settings
                     Scaffold(
                         containerColor = androidx.compose.ui.graphics.Color(0xFF0B1220),
                         bottomBar = {
-                            if (rootTab) NavigationBar(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
-                                    .border(1.dp, androidx.compose.ui.graphics.Color(0x665F79A8), androidx.compose.foundation.shape.RoundedCornerShape(26.dp)),
-                                containerColor = androidx.compose.ui.graphics.Color(0xFF0D1527)
-                            ) {
-                                NavigationBarItem(screen == Screen.Home, { screen = Screen.Home }, { Icon(Icons.Default.Home, null) }, label = { Text("Beranda") })
-                                NavigationBarItem(screen == Screen.RootFiles, { screen = Screen.RootFiles }, { Icon(Icons.Default.Image, null) }, label = { Text("Gambar") })
-                                NavigationBarItem(screen == Screen.Fav, { screen = Screen.Fav }, { Icon(Icons.Default.FavoriteBorder, null) }, label = { Text("Favorit") })
-                                NavigationBarItem(screen == Screen.Settings, { screen = Screen.Settings }, { Icon(Icons.Default.Settings, null) }, label = { Text("Pengaturan") })
+                            if (rootTab) VaultNavigation(screen, { requestImport = false; screen = it }) {
+                                requestImport = true
                             }
                         }
                     ) { outerPadding ->
@@ -139,6 +132,7 @@ class MainActivity : FragmentActivity() {
                                     { file, files -> screen = Screen.View(files, files.indexOfFirst { it.file == file.file }.coerceAtLeast(0), Screen.Home) },
                                     { screen = Screen.Fav }, { screen = Screen.Settings }, { screen = Screen.Trash }, { screen = Screen.RootFiles }, changed,
                                     showBottomNav = false,
+                                    requestImport = requestImport, onImportHandled = { requestImport = false },
                                     onOpenSearch = { searchState.reset(); screen = Screen.Search })
                                 Screen.Settings -> SettingsScreen(pm, repo, changed, { screen = Screen.Home }, checkUpdatesManually, checkingUpdates)
                                 Screen.Trash -> TrashScreen(repo, { screen = Screen.Home }, changed)
