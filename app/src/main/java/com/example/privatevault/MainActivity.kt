@@ -50,14 +50,17 @@ class MainActivity : FragmentActivity() {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         val repo = VaultRepository(this); val pm = PinManager(this)
         repo.clearCache() // bersihkan sisa file sementara
+        nightMode = getSharedPreferences("appearance", 0).getBoolean("dark", false)
         setContent {
             VaultTheme {
                 var locked by remember { mutableStateOf(true) }
                 var availableUpdate by remember { mutableStateOf<AppUpdate?>(null) }
                 var checkingUpdates by remember { mutableStateOf(false) }
                 val updateScope = rememberCoroutineScope()
+                val playInstall = remember { installedByPlay(this@MainActivity) }
+                var playRequest by remember { mutableIntStateOf(0) }
                 val checkUpdatesManually: () -> Unit = {
-                    if (!checkingUpdates) {
+                    if (playInstall) playRequest++ else if (!checkingUpdates) {
                         checkingUpdates = true
                         updateScope.launch {
                             val result = runCatching { AppUpdater.check(this@MainActivity) }
@@ -72,7 +75,7 @@ class MainActivity : FragmentActivity() {
                     }
                 }
                 LaunchedEffect(Unit) {
-                    availableUpdate = runCatching { AppUpdater.check(this@MainActivity) }.getOrNull()
+                    if (!playInstall) availableUpdate = runCatching { AppUpdater.check(this@MainActivity) }.getOrNull()
                 }
                 var screen by remember { mutableStateOf<Screen>(Screen.Home) }
                 var version by remember { mutableIntStateOf(0) }
@@ -172,22 +175,24 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                     }
+                    if (playInstall) PlayUpdates(this@MainActivity, playRequest)
+                    if (availableUpdate == null && screen == Screen.Home) FeatureNotes()
                     OpsHost() // dialog progres/hasil backup & pemulihan
                     availableUpdate?.let { update ->
                         VaultDialog(
                             onDismissRequest = { availableUpdate = null },
                             title = { Text("Pembaruan tersedia") },
-                            text = { Text("Dhika App versi ${update.versionName} tersedia di GitHub Releases resmi.") },
+                            text = { Text("Dhika App versi ${update.versionName} tersedia. Unduh APK resmi, lalu buka unduhan untuk memasangnya.") },
                             confirmButton = {
                                 TextButton(onClick = {
                                     try {
-                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppUpdater.RELEASE_PAGE))
+                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.downloadPage))
                                             .addCategory(Intent.CATEGORY_BROWSABLE))
                                         availableUpdate = null
                                     } catch (_: ActivityNotFoundException) {
                                         Toast.makeText(this@MainActivity, "Tidak ada browser untuk membuka GitHub Releases.", Toast.LENGTH_LONG).show()
                                     }
-                                }) { Text("Buka GitHub Releases") }
+                                }) { Text("Unduh pembaruan") }
                             },
                             dismissButton = {
                                 TextButton(onClick = { availableUpdate = null }) { Text("Nanti") }
