@@ -36,7 +36,7 @@ dependencies {
             because("Fixes GHSA-xxph-c9ww-hj94 in the Guava dependency pulled in by Media3")
         }
     }
-    implementation(platform("androidx.compose:compose-bom:2024.09.03"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.foundation:foundation")
