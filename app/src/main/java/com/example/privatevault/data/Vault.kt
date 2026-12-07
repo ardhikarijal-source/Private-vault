@@ -116,16 +116,21 @@ class VaultRepository(private val ctx: Context) {
 
     /* ---- file ---- */
     fun files(folder: File): List<VaultFile> = listMedia(folder)
-    fun allFiles(): List<VaultFile> =
-        (rootFiles() + folders().flatMap { files(it) })
-            .map { it to it.file.lastModified() }.sortedByDescending { it.second }.map { it.first }
+    fun allFiles(): List<VaultFile> = allFiles(folders())
 
-    /** Daftar file media terbaru di atas. lastModified() hanya dibaca sekali per file (bukan tiap perbandingan sort). */
-    private fun listMedia(dir: File): List<VaultFile> {
-        val list = dir.listFiles { f -> f.isFile } ?: return emptyList()
-        return list.map { VaultFile(it) }.filter { it.type != null }
-            .map { it to it.file.lastModified() }.sortedByDescending { it.second }.map { it.first }
-    }
+    internal fun allFiles(folders: List<File>): List<VaultFile> =
+        (sequenceOf(root) + folders.asSequence())
+            .flatMap { mediaIn(it).asSequence() }
+            .map { it to it.file.lastModified() }
+            .sortedByDescending { it.second }
+            .map { it.first }.toList()
+
+    private fun mediaIn(dir: File): List<VaultFile> =
+        dir.listFiles { file -> file.isFile }.orEmpty().map(::VaultFile).filter { it.type != null }
+
+    private fun listMedia(dir: File): List<VaultFile> =
+        mediaIn(dir).map { it to it.file.lastModified() }.sortedByDescending { it.second }.map { it.first }
+
 
     /** Simpan byte file asli terenkripsi; thumbnail terkompresi disimpan terpisah sebagai preview. */
     private fun store(plain: File, folder: File, name: String, coverEntry: String? = null): File {
