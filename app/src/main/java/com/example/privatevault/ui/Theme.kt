@@ -5,8 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 
-val Bg = Color(0xFF111815); val Card = Color(0xFF1B2621); val Card2 = Color(0xFF293831)
-val Line = Color(0xFF475B50); val Accent = Color(0xFFADF0BF); val Muted = Color(0xFFBACCC0)
+val Bg = Color(0xFFF4FAFE); val Card = Color(0xFFFFFFFF); val Card2 = Color(0xFFE7F2F9)
+val Line = Color(0xFFB9CFDD); val Accent = Color(0xFF006A96); val Muted = Color(0xFF455F70)
 
 /** Tandai bahwa aplikasi sengaja keluar sebentar (mis. membuka pemilih file) agar tidak ikut terkunci saat kembali. */
 object ExternalFlow { @Volatile var active = false }
@@ -15,11 +15,11 @@ object ExternalFlow { @Volatile var active = false }
 fun VaultTheme(content: @Composable () -> Unit) = MaterialTheme(
     shapes = Shapes(small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
         medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), large = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)),
-    colorScheme = darkColorScheme(
-        primary = Accent, onPrimary = Color(0xFF123321),
-        secondaryContainer = Color(0xFF314A3C), onSecondaryContainer = Color(0xFFEAF0FF),
+    colorScheme = lightColorScheme(
+        primary = Accent, onPrimary = Color(0xFFFFFFFF),
+        secondaryContainer = Color(0xFFD7EDF9), onSecondaryContainer = Color(0xFF14364B),
         background = Bg, surface = Card,
-        onBackground = Color(0xFFEAF0FF), onSurface = Color(0xFFEAF0FF),
+        onBackground = Color(0xFF14364B), onSurface = Color(0xFF14364B),
         surfaceVariant = Card2, onSurfaceVariant = Muted,
         outline = Line, outlineVariant = Line,
         surfaceContainer = Card, surfaceContainerHigh = Card2, surfaceContainerHighest = Card2),

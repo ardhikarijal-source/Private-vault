@@ -83,6 +83,7 @@ fun ViewerScreen(repo: VaultRepository, files: List<VaultFile>, initialIndex: In
     var confirmDelete by remember { mutableStateOf(false) }
     var infoVisible by remember { mutableStateOf(false) }
     var favorite by remember(safeFiles[pager.currentPage].file.absolutePath) { mutableStateOf(repo.isFav(safeFiles[pager.currentPage])) }
+    val export = rememberExportUi(repo, onChanged, onStarted = onBack)
     val current = safeFiles[pager.currentPage]
     LaunchedEffect(pager.currentPage) { onPageChanged(safeFiles[pager.currentPage.coerceIn(0, safeFiles.lastIndex)]) }
     val scope = rememberCoroutineScope()
@@ -195,6 +196,12 @@ fun ViewerScreen(repo: VaultRepository, files: List<VaultFile>, initialIndex: In
                     }) { Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favorit", tint = if (favorite) Color(0xFFFF6685) else Color.White) }
                     IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Hapus", tint = Color.White) }
                     IconButton(onClick = { infoVisible = true }) { Icon(Icons.Default.Info, "Informasi", tint = Color.White) }
+                }
+                FilledTonalButton(onClick = { export(listOf(current)) }, enabled = !Ops.running,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 78.dp)) {
+                    Icon(Icons.Default.FileDownload, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Keluarkan file")
                 }
                 // Tombol putar layar (portrait <-> landscape), berguna saat rotasi otomatis di HP mati.
                 IconButton(

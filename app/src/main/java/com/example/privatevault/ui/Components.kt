@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val Danger = Color(0xFFAD3657)
-private val DangerText = Color(0xFFFF6B73)
+private val DangerText = Color(0xFFA12847)
 
 @Composable
 fun ConfirmButton(text: String, destructive: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
@@ -66,7 +66,7 @@ fun ActionRow(icon: ImageVector, label: String, destructive: Boolean = false, on
     ) {
         Icon(icon, null, tint = if (destructive) DangerText else Accent)
         Spacer(Modifier.width(14.dp))
-        Text(label, color = if (destructive) DangerText else Color.White)
+        Text(label, color = if (destructive) DangerText else MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -84,7 +84,7 @@ fun ProgressChip(text: String, progress: Float?, onClick: () -> Unit) {
             ) {
                 if (progress != null) CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Accent)
                 else CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Accent)
-                Text(text, color = Color.White, fontSize = 13.sp)
+                Text(text, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
             }
         }
     }

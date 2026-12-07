@@ -33,27 +33,34 @@ private val destinations = listOf(
 
 @Composable
 internal fun VaultNavigation(screen: Screen, select: (Screen) -> Unit, add: () -> Unit) {
-    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(Modifier.weight(1f), shape = CircleShape, color = Card2) {
-            Row(Modifier.selectableGroup().horizontalScroll(rememberScrollState()).padding(4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly) {
-                destinations.forEach { (page, label, icon) ->
-                    val active = page == screen
-                    val ink = if (active) Color(0xFF17223A) else Color(0xFFCFD9EA)
-                    Row(Modifier.clip(CircleShape).background(if (active) Accent else Color.Transparent)
-                        .selectable(active, role = Role.Tab) { select(page) }
-                        .animateContentSize().sizeIn(minHeight = 48.dp, minWidth = 48.dp).padding(horizontal = 9.dp),
-                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(icon, if (active) null else label, tint = ink)
-                        if (active) Text(label, Modifier.padding(start = 5.dp), color = ink,
-                            style = MaterialTheme.typography.labelMedium)
+    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+        color = Card, shadowElevation = 6.dp) {
+        Row(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Card2, Card)))
+            .navigationBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp).selectableGroup(),
+            verticalAlignment = Alignment.CenterVertically) {
+            destinations.forEachIndexed { index, (page, label, icon) ->
+                if (index == 2) {
+                    Box(Modifier.size(56.dp).background(Card2, CircleShape), contentAlignment = Alignment.Center) {
+                        if (screen == Screen.Home || screen == Screen.RootFiles) {
+                            FilledIconButton(onClick = add, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Default.Add, "Tambah file")
+                            }
+                        } else {
+                            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.example.privatevault.R.drawable.vault_mark),
+                                "Dhika App", Modifier.size(36.dp))
+                        }
                     }
                 }
+                val active = screen == page
+                val ink = if (active) Accent else Muted
+                Column(Modifier.weight(1f).clip(CircleShape).selectable(active, role = Role.Tab) { select(page) }
+                    .heightIn(min = 52.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center) {
+                    Icon(icon, null, tint = ink)
+                    Text(label, color = ink, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
             }
-        }
-        if (screen == Screen.Home) FloatingActionButton(add, shape = androidx.compose.foundation.shape.RoundedCornerShape(19.dp), containerColor = Color(0xFFFFCA98)) {
-            Icon(Icons.Default.Add, "Tambah file", tint = Color(0xFF003B4C))
         }
     }
 }

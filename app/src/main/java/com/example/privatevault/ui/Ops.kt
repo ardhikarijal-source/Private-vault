@@ -88,8 +88,9 @@ object Ops {
  * Meminta folder tujuan, lalu mengekspor salinan file terpilih tanpa mengubah isi brankas.
  */
 @Composable
-fun rememberExportUi(repo: VaultRepository, onChanged: () -> Unit = {}): (List<VaultFile>) -> Unit {
+fun rememberExportUi(repo: VaultRepository, onChanged: () -> Unit = {}, onStarted: () -> Unit = {}): (List<VaultFile>) -> Unit {
     val onChangedNow by rememberUpdatedState(onChanged)
+    val started by rememberUpdatedState(onStarted)
     var pending by remember { mutableStateOf<List<VaultFile>?>(null) }
     pending?.let { files ->
         VaultDialog(
@@ -113,6 +114,7 @@ fun rememberExportUi(repo: VaultRepository, onChanged: () -> Unit = {}): (List<V
                                     (if (result.failed > 0) ". ${result.failed} gagal dan tetap tersimpan di brankas." else ".") +
                                     (if (result.cancelled) " Proses dibatalkan; file yang belum diproses tetap di brankas." else "")
                             }
+                            started()
                         }
                     }, modifier = Modifier.weight(1f), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) { Text("Pindahkan") }
                 }
