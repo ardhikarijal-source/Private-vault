@@ -205,7 +205,7 @@ fun ViewerScreen(repo: VaultRepository, files: List<VaultFile>, initialIndex: In
                     IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Hapus", tint = Color.White) }
                     IconButton(onClick = { infoVisible = true }) { Icon(Icons.Default.Info, "Informasi", tint = Color.White) }
                 }
-                if (current.file.extension.lowercase() in setOf("jpeg", "jpg", "png")) {
+                if (current.file.extension.lowercase() in setOf("jpeg", "jpg", "png", "webp")) {
                     FilledTonalButton(onClick = { editing = current }, modifier = Modifier.align(Alignment.TopCenter).padding(top = 76.dp)) {
                         Text("Edit foto")
                     }
