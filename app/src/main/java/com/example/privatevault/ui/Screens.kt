@@ -468,6 +468,17 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
     var refreshing by remember { mutableStateOf(false) }
     var refreshId by remember { mutableIntStateOf(0) }
     val refreshContext = LocalContext.current
+    val dashboardPrefs = remember { refreshContext.getSharedPreferences("appearance", 0) }
+    var dashboardBackground by remember { mutableStateOf(dashboardPrefs.getString("home_background_uri", null)) }
+    val backgroundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                refreshContext.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            dashboardPrefs.edit().putString("home_background_uri", uri.toString()).apply()
+            dashboardBackground = uri.toString()
+        }
+    }
     LaunchedEffect(catalog, refreshId) {
         try {
             val snapshot = catalog.home?.takeUnless { refreshing } ?: withContext(Dispatchers.IO) {
@@ -582,17 +593,23 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
                     .animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(
                         tween(750, easing = androidx.compose.animation.core.LinearEasing)), label = "Putaran").value
                 else pull.distanceFraction.coerceIn(0f, 1f) * 270f
-                Surface(Modifier.align(Alignment.TopCenter).padding(top = 6.dp), shape = CircleShape, shadowElevation = 4.dp) {
+                val pullScale = (0.35f + pull.distanceFraction.coerceIn(0f, 1.15f) * 0.65f).coerceIn(0.35f, 1.1f)
+                Surface(Modifier.align(Alignment.TopCenter).padding(top = (pull.distanceFraction.coerceIn(0f, 1f) * 22).dp),
+                    shape = CircleShape, shadowElevation = 4.dp) {
                     Image(painterResource(R.drawable.vault_mark), "Memperbarui brankas",
-                        Modifier.size(46.dp).padding(8.dp).graphicsLayer { rotationZ = rotation })
+                        Modifier.size(46.dp).padding(7.dp).graphicsLayer {
+                            scaleX = pullScale; scaleY = pullScale; rotationZ = rotation
+                        })
                 }
             }
         }, isRefreshing = refreshing, onRefresh = {
             if (!refreshing) { refreshing = true; refreshId++ }
         }, modifier = Modifier.fillMaxSize().padding(pad)) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().graphicsLayer {
+            translationY = (pull.distanceFraction.coerceIn(0f, 1.15f) * 64.dp.toPx())
+        }.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "cover", contentType = "cover") {
-                VaultDashboardHeader(all.size, folders.size, home != null, onOpenSearch, onFav, onTrash)
+                VaultDashboardHeader(all.size, folders.size, home != null, onOpenSearch, onFav, onTrash, dashboardBackground) { backgroundPicker.launch(arrayOf("image/*")) }
             }
             item(key = "folders-heading", contentType = "heading") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
