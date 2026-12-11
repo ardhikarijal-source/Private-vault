@@ -18,11 +18,12 @@ import androidx.compose.ui.unit.dp
 internal fun FeatureNotes() {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("appearance", 0) }
-    val key = remember { "notes-sky-editor-" + ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionCode }
+    val versionName = remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "unknown" }
+    val key = remember(versionName) { "feature-notes-$versionName" }
     var show by remember { mutableStateOf(!prefs.getBoolean(key, false)) }
     val close = { prefs.edit().putBoolean(key, true).apply(); show = false }
     if (show) VaultDialog(close, title = { Text("Yang baru di Dhika Vault") },
-        text = { Text("• Pilih tema terang atau gelap di Pengaturan.\n• Potong, coret, dan beri filter pada foto.\n• Batalkan salinan lewat × atau keluarkan file langsung dari bilah viewer.") },
+        text = { Text("• Tampilan beranda kini dapat memakai foto pilihan dari galeri.\n• Tarik beranda ke bawah untuk menyegarkan koleksi dengan animasi baru.\n• Tab Gambar diperbarui namanya menjadi Utama.\n• Tampilan awan menyesuaikan matahari saat tema terang dan bulan berbintang saat tema gelap.\n• Sentuhan dekorasi Natal hadir di beberapa bagian aplikasi.") },
         confirmButton = { ConfirmButton("Mengerti", onClick = close) })
 }
 
