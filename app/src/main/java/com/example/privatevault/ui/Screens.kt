@@ -587,12 +587,17 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
             }
         }) { pad ->
         val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+        val releaseSpin = remember { androidx.compose.animation.core.Animatable(0f) }
+        LaunchedEffect(refreshing) {
+            if (refreshing) {
+                releaseSpin.snapTo(0f)
+                releaseSpin.animateTo(360f, tween(650, easing = androidx.compose.animation.core.LinearEasing))
+            }
+        }
         PullToRefreshBox(state = pull, indicator = {
             if (refreshing || pull.distanceFraction > 0f) {
-                val rotation = if (refreshing) androidx.compose.animation.core.rememberInfiniteTransition(label = "Refresh")
-                    .animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(
-                        tween(750, easing = androidx.compose.animation.core.LinearEasing)), label = "Putaran").value
-                else pull.distanceFraction.coerceIn(0f, 1f) * 270f
+                // Selama ditarik ikon hanya membesar; putaran baru dimulai setelah jari dilepas.
+                val rotation = if (refreshing) releaseSpin.value else 0f
                 val pullScale = (0.35f + pull.distanceFraction.coerceIn(0f, 1.15f) * 0.65f).coerceIn(0.35f, 1.1f)
                 Surface(Modifier.align(Alignment.TopCenter).padding(top = (pull.distanceFraction.coerceIn(0f, 1f) * 22).dp),
                     shape = CircleShape, shadowElevation = 4.dp) {

@@ -31,6 +31,7 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -194,5 +195,16 @@ internal fun VaultDialog(
 ) {
     AlertDialog(onDismissRequest = onDismissRequest, confirmButton = confirmButton, dismissButton = dismissButton,
         title = title, text = text, icon = icon, shape = RoundedCornerShape(28.dp), containerColor = Card,
-        modifier = Modifier.border(1.dp, Line, RoundedCornerShape(28.dp)), tonalElevation = 6.dp)
+        modifier = Modifier.drawBehind {
+            val snow = Color(0xFFBCEBFA).copy(alpha = if (nightMode) 0.42f else 0.58f)
+            val r = 3.dp.toPx()
+            val points = listOf(Offset(size.width - 28.dp.toPx(), 24.dp.toPx()),
+                Offset(size.width - 48.dp.toPx(), 42.dp.toPx()), Offset(24.dp.toPx(), size.height - 28.dp.toPx()))
+            points.forEach { c ->
+                drawLine(snow, c + Offset(-r * 2, 0f), c + Offset(r * 2, 0f), 1.dp.toPx())
+                drawLine(snow, c + Offset(0f, -r * 2), c + Offset(0f, r * 2), 1.dp.toPx())
+                drawLine(snow, c + Offset(-r * 1.4f, -r * 1.4f), c + Offset(r * 1.4f, r * 1.4f), 1.dp.toPx())
+                drawLine(snow, c + Offset(-r * 1.4f, r * 1.4f), c + Offset(r * 1.4f, -r * 1.4f), 1.dp.toPx())
+            }
+        }.border(1.dp, Line, RoundedCornerShape(28.dp)), tonalElevation = 6.dp)
 }
