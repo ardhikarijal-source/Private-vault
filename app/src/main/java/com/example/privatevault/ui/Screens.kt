@@ -227,6 +227,9 @@ private fun vibrateError(ctx: android.content.Context) {
     }
 }
 
+/* Batasi decode/dekripsi thumbnail paralel agar scroll panjang tidak membanjiri CPU dan storage. */
+private val thumbnailDispatcher = Dispatchers.IO.limitedParallelism(2)
+
 /* ---------- THUMBNAIL (didekripsi dari thumbnail terenkripsi) ---------- */
 /** Mengingat tab terakhir yang dibuka per folder, supaya tidak kembali ke "Foto" setelah menutup viewer. */
 private object TabMemory {
@@ -362,7 +365,7 @@ private fun EmptyState(type: MediaType?, hint: String) {
 
 @Composable
 private fun FolderCover(repo: VaultRepository, file: VaultFile) {
-    val bmp by produceState<android.graphics.Bitmap?>(null, file.file.absolutePath, repo.thumbRevision(file)) { value = withContext(Dispatchers.IO) { repo.thumb(file) } }
+    val bmp by produceState<android.graphics.Bitmap?>(null, file.file.absolutePath, repo.thumbRevision(file)) { value = withContext(thumbnailDispatcher) { repo.thumb(file) } }
     val image = remember(bmp) { bmp?.asImageBitmap() }
     if (image != null) Image(image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     else Icon(Icons.Default.Folder, null, tint = Accent, modifier = Modifier.size(38.dp))
@@ -371,7 +374,7 @@ private fun FolderCover(repo: VaultRepository, file: VaultFile) {
 @Composable
 fun Thumb(repo: VaultRepository, f: VaultFile, modifier: Modifier = Modifier, selected: Boolean? = null, onToggle: () -> Unit = {}, onLongClick: () -> Unit = {}, onClick: () -> Unit) {
     val result by produceState<Pair<Boolean, android.graphics.Bitmap?>>(false to null, f.file.absolutePath, repo.thumbRevision(f)) {
-        value = true to withContext(Dispatchers.IO) { repo.thumb(f) }
+        value = true to withContext(thumbnailDispatcher) { repo.thumb(f) }
     }
     val bmp = result.second
     val image = remember(bmp) { bmp?.asImageBitmap() }
