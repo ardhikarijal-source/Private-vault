@@ -40,7 +40,7 @@ internal fun VaultDashboardHeader(
             if (backgroundUri != null) {
                 AsyncImage(model = backgroundUri, contentDescription = null, contentScale = ContentScale.Crop,
                     modifier = Modifier.matchParentSize(), alpha = 0.94f)
-                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x14FFFFFF), Color(0x3AFFFFFF)))))
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x18FFFFFF), Color(0x440A2638)))))
             }
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
