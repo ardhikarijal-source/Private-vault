@@ -26,7 +26,7 @@ import com.example.privatevault.Screen
 
 private val destinations = listOf(
     Triple(Screen.Home, "Beranda", Icons.Default.Home),
-    Triple(Screen.RootFiles, "Gambar", Icons.Default.Image),
+    Triple(Screen.RootFiles, "Utama", Icons.Default.Image),
     Triple(Screen.Fav, "Favorit", Icons.Default.FavoriteBorder),
     Triple(Screen.Settings, "Pengaturan", Icons.Default.Settings)
 )
