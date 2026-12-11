@@ -427,42 +427,6 @@ class VaultRepository(private val ctx: Context) {
     }
 
     /** Dekripsi sementara untuk dilihat/diputar. Hapus file hasilnya setelah selesai. */
-    /** EncryptedFile binds ciphertext to its filename. Stage under the final basename. */
-    @Synchronized
-    fun savePhotoEdit(item: VaultFile, bitmap: Bitmap, replace: Boolean) {
-        val source = item.file
-        require(source.isFile && source.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp"))
-        val parent = requireNotNull(source.parentFile)
-        val target = if (replace) source else unique(parent, source.nameWithoutExtension + "-edit." + source.extension)
-        val staging = java.nio.file.Files.createTempDirectory(cache.toPath(), "edit-").toFile()
-        val staged = File(staging, target.name)
-        try {
-            @Suppress("DEPRECATION")
-            val format = when (target.extension.lowercase()) {
-                "png" -> Bitmap.CompressFormat.PNG
-                "webp" -> if (android.os.Build.VERSION.SDK_INT >= 30) {
-                    Bitmap.CompressFormat.WEBP_LOSSLESS
-                } else Bitmap.CompressFormat.WEBP
-                else -> Bitmap.CompressFormat.JPEG
-            }
-            val quality = if (target.extension.equals("webp", true)) 100 else 96
-            enc(staged).openFileOutput().use { require(bitmap.compress(format, quality, it)) }
-            enc(staged).openFileInput().use { input ->
-                val buffer = ByteArray(32768)
-                while (input.read(buffer) != -1) { /* authenticate every encrypted segment */ }
-            }
-            if (replace) {
-                require(source.exists())
-                android.system.Os.rename(staged.absolutePath, target.absolutePath)
-            } else {
-                java.nio.file.Files.move(staged.toPath(), target.toPath())
-            }
-            thumbMem.remove(target.absolutePath)
-            thumbFile(target).delete()
-            noneMarker(target).delete()
-        } finally { staging.deleteRecursively() }
-    }
-
     fun open(f: VaultFile): File {
         val out = File(cache, "${System.nanoTime()}_${f.name}"); decryptTo(f.file, out); return out
     }

@@ -84,12 +84,7 @@ fun ViewerScreen(repo: VaultRepository, files: List<VaultFile>, initialIndex: In
     var infoVisible by remember { mutableStateOf(false) }
     var favorite by remember(safeFiles[pager.currentPage].file.absolutePath) { mutableStateOf(repo.isFav(safeFiles[pager.currentPage])) }
     val export = rememberExportUi(repo, onChanged, onStarted = onBack)
-    var editing by remember { mutableStateOf<VaultFile?>(null) }
     val current = safeFiles[pager.currentPage]
-    editing?.let { item ->
-        PhotoEditor(repo, item, { editing = null }) { editing = null; onChanged(); onBack() }
-        return
-    }
     LaunchedEffect(pager.currentPage) { onPageChanged(safeFiles[pager.currentPage.coerceIn(0, safeFiles.lastIndex)]) }
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
@@ -204,11 +199,6 @@ fun ViewerScreen(repo: VaultRepository, files: List<VaultFile>, initialIndex: In
                     }
                     IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Hapus", tint = Color.White) }
                     IconButton(onClick = { infoVisible = true }) { Icon(Icons.Default.Info, "Informasi", tint = Color.White) }
-                }
-                if (current.file.extension.lowercase() in setOf("jpeg", "jpg", "png", "webp")) {
-                    FilledTonalButton(onClick = { editing = current }, modifier = Modifier.align(Alignment.TopCenter).padding(top = 76.dp)) {
-                        Text("Edit foto")
-                    }
                 }
                 // Tombol putar layar (portrait <-> landscape), berguna saat rotasi otomatis di HP mati.
                 IconButton(
