@@ -614,6 +614,7 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
             item(key = "folders-heading", contentType = "heading") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Folder saya", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    Text("❄️", modifier = Modifier.padding(end = 6.dp))
                     TextButton(onClick = { newDialog = true }) { Icon(Icons.Default.Add, null); Text("Buat folder") }
                 }
             }
@@ -629,7 +630,10 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
                                     modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color(0x99000000), RoundedCornerShape(10.dp)).padding(horizontal = 7.dp, vertical = 2.dp))
                             }
                             Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                Text(f.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(f.name, Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    Text("❄️", fontSize = 11.sp)
+                                }
                                 
                             }
                         }
@@ -637,7 +641,10 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
                 }
             }
             item(key = "recent-heading", contentType = "heading") {
-                Text("Media terbaru", style = MaterialTheme.typography.titleLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Media terbaru", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    Text("✨  🎄", fontSize = 16.sp)
+                }
             }
             item(key = "filters", contentType = "filters") {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
