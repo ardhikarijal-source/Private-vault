@@ -31,6 +31,7 @@ android {
     buildFeatures { compose = true }
 }
 dependencies {
+    implementation("com.google.android.play:app-update:2.1.0")
     constraints {
         implementation("com.google.guava:guava:33.8.0-android") {
             because("Fixes GHSA-xxph-c9ww-hj94 in the Guava dependency pulled in by Media3")

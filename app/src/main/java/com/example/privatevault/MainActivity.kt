@@ -10,6 +10,7 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -17,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.LaunchedEffect
@@ -50,14 +50,17 @@ class MainActivity : FragmentActivity() {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         val repo = VaultRepository(this); val pm = PinManager(this)
         repo.clearCache() // bersihkan sisa file sementara
+        nightMode = getSharedPreferences("appearance", 0).getBoolean("dark", false)
         setContent {
             VaultTheme {
                 var locked by remember { mutableStateOf(true) }
                 var availableUpdate by remember { mutableStateOf<AppUpdate?>(null) }
                 var checkingUpdates by remember { mutableStateOf(false) }
                 val updateScope = rememberCoroutineScope()
+                val playInstall = remember { installedByPlay(this@MainActivity) }
+                var playRequest by remember { mutableIntStateOf(0) }
                 val checkUpdatesManually: () -> Unit = {
-                    if (!checkingUpdates) {
+                    if (playInstall) playRequest++ else if (!checkingUpdates) {
                         checkingUpdates = true
                         updateScope.launch {
                             val result = runCatching { AppUpdater.check(this@MainActivity) }
@@ -72,7 +75,7 @@ class MainActivity : FragmentActivity() {
                     }
                 }
                 LaunchedEffect(Unit) {
-                    availableUpdate = runCatching { AppUpdater.check(this@MainActivity) }.getOrNull()
+                    if (!playInstall) availableUpdate = runCatching { AppUpdater.check(this@MainActivity) }.getOrNull()
                 }
                 var screen by remember { mutableStateOf<Screen>(Screen.Home) }
                 var version by remember { mutableIntStateOf(0) }
@@ -115,30 +118,30 @@ class MainActivity : FragmentActivity() {
                 if (locked) {
                     LockScreen(pm) { locked = false }
                 } else {
+                    val catalog = remember(repo, version) { VaultCatalog() }
+                    val homeScroll = androidx.compose.foundation.lazy.rememberLazyListState()
+                    var requestImport by remember { mutableStateOf(false) }
                     val rootTab = screen == Screen.Home || screen == Screen.RootFiles || screen == Screen.Fav || screen == Screen.Settings
                     Scaffold(
-                        containerColor = androidx.compose.ui.graphics.Color(0xFF0B1220),
+                        containerColor = Bg,
                         bottomBar = {
-                            if (rootTab) NavigationBar(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
-                                    .border(1.dp, androidx.compose.ui.graphics.Color(0x665F79A8), androidx.compose.foundation.shape.RoundedCornerShape(26.dp)),
-                                containerColor = androidx.compose.ui.graphics.Color(0xFF0D1527)
-                            ) {
-                                NavigationBarItem(screen == Screen.Home, { screen = Screen.Home }, { Icon(Icons.Default.Home, null) }, label = { Text("Beranda") })
-                                NavigationBarItem(screen == Screen.RootFiles, { screen = Screen.RootFiles }, { Icon(Icons.Default.Image, null) }, label = { Text("Gambar") })
-                                NavigationBarItem(screen == Screen.Fav, { screen = Screen.Fav }, { Icon(Icons.Default.FavoriteBorder, null) }, label = { Text("Favorit") })
-                                NavigationBarItem(screen == Screen.Settings, { screen = Screen.Settings }, { Icon(Icons.Default.Settings, null) }, label = { Text("Pengaturan") })
+                            if (rootTab) VaultNavigation(screen, { requestImport = false; screen = it }) {
+                                requestImport = true
                             }
                         }
                     ) { outerPadding ->
-                        Box(Modifier.fillMaxSize().padding(outerPadding)) {
+                        val entry = remember(screen) { androidx.compose.animation.core.Animatable(if (rootTab) 0.92f else 1f) }
+                        LaunchedEffect(screen) {
+                            if (rootTab) entry.animateTo(1f, androidx.compose.animation.core.tween(120))
+                        }
+                        Box(Modifier.fillMaxSize().padding(outerPadding).skyBackdrop().graphicsLayer { alpha = entry.value }) {
                             when (val s = screen) {
                                 Screen.Home -> HomeScreen(repo, version,
                                     { screen = Screen.Folder(it) },
                                     { file, files -> screen = Screen.View(files, files.indexOfFirst { it.file == file.file }.coerceAtLeast(0), Screen.Home) },
                                     { screen = Screen.Fav }, { screen = Screen.Settings }, { screen = Screen.Trash }, { screen = Screen.RootFiles }, changed,
                                     showBottomNav = false,
+                                    catalog = catalog, listState = homeScroll, requestImport = requestImport, onImportHandled = { requestImport = false },
                                     onOpenSearch = { searchState.reset(); screen = Screen.Search })
                                 Screen.Settings -> SettingsScreen(pm, repo, changed, { screen = Screen.Home }, checkUpdatesManually, checkingUpdates)
                                 Screen.Trash -> TrashScreen(repo, { screen = Screen.Home }, changed)
@@ -147,9 +150,9 @@ class MainActivity : FragmentActivity() {
                                         rootScrollIndex = index; rootScrollOffset = offset
                                         screen = Screen.View(files, files.indexOfFirst { it.file == file.file }.coerceAtLeast(0), Screen.RootFiles)
                                     },
-                                    changed, rootScrollIndex, rootScrollOffset, rootFiles = true, onHome = { screen = Screen.Home }, onRootFiles = { screen = Screen.RootFiles },
+                                    changed, rootScrollIndex, rootScrollOffset, rootFiles = true, requestImport = requestImport, onImportHandled = { requestImport = false }, onHome = { screen = Screen.Home }, onRootFiles = { screen = Screen.RootFiles },
                                     onFav = { screen = Screen.Fav }, onSettings = { screen = Screen.Settings },
-                                    clipboard = clipboard, onClipboardChange = { clipboard = it }, showBottomNav = false)
+                                    catalog = catalog, clipboard = clipboard, onClipboardChange = { clipboard = it }, showBottomNav = false)
                                 Screen.Fav -> FolderScreen(repo, null, version, { screen = Screen.Home },
                                     { file, files, index, offset ->
                                         favScrollIndex = index; favScrollOffset = offset
@@ -157,13 +160,13 @@ class MainActivity : FragmentActivity() {
                                     },
                                     changed, favScrollIndex, favScrollOffset, onHome = { screen = Screen.Home }, onRootFiles = { screen = Screen.RootFiles },
                                     onFav = { screen = Screen.Fav }, onSettings = { screen = Screen.Settings },
-                                    clipboard = clipboard, onClipboardChange = { clipboard = it }, showBottomNav = false)
+                                    catalog = catalog, clipboard = clipboard, onClipboardChange = { clipboard = it }, showBottomNav = false)
                                 is Screen.Folder -> FolderScreen(repo, s.dir, version, { screen = Screen.Home },
                                     { file, files, index, offset ->
                                         folderScrollIndex = index; folderScrollOffset = offset
                                         screen = Screen.View(files, files.indexOfFirst { it.file == file.file }.coerceAtLeast(0), s)
                                     }, changed, folderScrollIndex, folderScrollOffset,
-                                    clipboard = clipboard, onClipboardChange = { clipboard = it }, showBottomNav = false)
+                                    catalog = catalog, clipboard = clipboard, onClipboardChange = { clipboard = it }, showBottomNav = false)
                                 Screen.Search -> SearchScreen(searchState, repo, version, { searchState.reset(); screen = Screen.Home }, changed) { file, files ->
                                     screen = Screen.View(files, files.indexOfFirst { it.file == file.file }.coerceAtLeast(0), Screen.Search)
                                 }
@@ -172,22 +175,24 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                     }
+                    if (playInstall) PlayUpdates(this@MainActivity, playRequest)
+                    if (availableUpdate == null && screen == Screen.Home) FeatureNotes()
                     OpsHost() // dialog progres/hasil backup & pemulihan
                     availableUpdate?.let { update ->
-                        AlertDialog(
+                        VaultDialog(
                             onDismissRequest = { availableUpdate = null },
                             title = { Text("Pembaruan tersedia") },
-                            text = { Text("Dhika App versi ${update.versionName} tersedia di GitHub Releases resmi.") },
+                            text = { Text("Dhika App versi ${update.versionName} tersedia. Unduh APK resmi, lalu buka unduhan untuk memasangnya.") },
                             confirmButton = {
                                 TextButton(onClick = {
                                     try {
-                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppUpdater.RELEASE_PAGE))
+                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.downloadPage))
                                             .addCategory(Intent.CATEGORY_BROWSABLE))
                                         availableUpdate = null
                                     } catch (_: ActivityNotFoundException) {
                                         Toast.makeText(this@MainActivity, "Tidak ada browser untuk membuka GitHub Releases.", Toast.LENGTH_LONG).show()
                                     }
-                                }) { Text("Buka GitHub Releases") }
+                                }) { Text("Unduh pembaruan") }
                             },
                             dismissButton = {
                                 TextButton(onClick = { availableUpdate = null }) { Text("Nanti") }

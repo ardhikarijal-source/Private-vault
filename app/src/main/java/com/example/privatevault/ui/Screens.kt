@@ -37,6 +37,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -130,40 +132,15 @@ fun LockScreen(pm: PinManager, onUnlocked: () -> Unit) {
             }
         }
     }
-    val glow = androidx.compose.animation.core.rememberInfiniteTransition(label = "lock-screen-glow")
-        .animateFloat(0.7f, 1f, androidx.compose.animation.core.infiniteRepeatable(
-            animation = tween(3200), repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
-        ), label = "lock-screen-glow-alpha").value
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF142B4D), Color(0xFF0C1830), Color(0xFF070D1A))))) {
-        Box(Modifier.size(360.dp).align(Alignment.TopStart).offset(x = (-120).dp, y = (-100).dp)
-            .background(Brush.radialGradient(listOf(Color(0x552F7BFF).copy(alpha = glow), Color.Transparent)), CircleShape))
-        Box(Modifier.size(300.dp).align(Alignment.BottomEnd).offset(x = 110.dp, y = 90.dp)
-            .background(Brush.radialGradient(listOf(Color(0x3329B6FF), Color.Transparent)), CircleShape))
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 28.dp)) {
-                Image(painterResource(R.drawable.logo_full_white), "ARDHIKA", Modifier.width(220.dp))
-                Spacer(Modifier.height(10.dp))
-                Text("DHIKA APP", fontSize = 13.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Medium, color = Color(0xFF9DB6E8))
-            }
+    val ink = MaterialTheme.colorScheme.onSurface
+    Box(Modifier.fillMaxSize().skyBackdrop()
+        .safeDrawingPadding().verticalScroll(rememberScrollState()).padding(18.dp), contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = 380.dp).fillMaxWidth().shadow(10.dp, RoundedCornerShape(36.dp))
+            .background(Card).padding(horizontal = 12.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-                        .background(Color(0x33152238))
-                        .border(1.dp, Color(0x557A9BCB), RoundedCornerShape(28.dp))
-                        .padding(horizontal = 24.dp, vertical = 22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        Modifier.size(44.dp).clip(CircleShape)
-                            .background(Color(0x332E79D5)).border(1.dp, Color(0x557BAEF5), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Lock, null, tint = Color(0xFFB8D7FF), modifier = Modifier.size(22.dp))
-                    }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(painterResource(R.drawable.vault_mark), "Dhika Vault", Modifier.size(54.dp))
                     Spacer(Modifier.height(14.dp))
                     androidx.compose.animation.AnimatedContent(
                         targetState = title,
@@ -175,13 +152,13 @@ fun LockScreen(pm: PinManager, onUnlocked: () -> Unit) {
                         },
                         label = "pin-title"
                     ) { currentTitle ->
-                        Text(currentTitle, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Text(currentTitle, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = ink)
                     }
                     Text(
-                        hint,
+                        if (checking) "Memeriksa PIN…" else hint,
                         Modifier.padding(top = 6.dp),
                         fontSize = 13.sp,
-                        color = Color(0xFF9FB3CF),
+                        color = Muted,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                     Spacer(Modifier.height(22.dp))
@@ -197,14 +174,14 @@ fun LockScreen(pm: PinManager, onUnlocked: () -> Unit) {
                                 label = "pin-dot-$i"
                             )
                             val ringColor by androidx.compose.animation.animateColorAsState(
-                                targetValue = if (error.isNotEmpty()) Color(0xFFFF6B73) else if (filled) Color(0xFF8CC7FF) else Color(0xFF7186A5),
+                                targetValue = if (error.isNotEmpty()) Color(0xFFFF6B73) else if (filled) Color(0xFF0878AD) else Color(0xFF7186A5),
                                 animationSpec = tween(180),
                                 label = "pin-dot-color-$i"
                             )
                             Box(
                                 Modifier.size(19.dp).graphicsLayer { scaleX = dotScale; scaleY = dotScale }
                                     .clip(CircleShape)
-                                    .background(if (filled) Color(0xFF91C9FF) else Color(0xFF10213A))
+                                    .background(if (filled) Color(0xFF0878AD) else Color(0xFFE0EFF8))
                                     .border(1.5.dp, ringColor, CircleShape)
                             )
                         }
@@ -214,20 +191,20 @@ fun LockScreen(pm: PinManager, onUnlocked: () -> Unit) {
                         enter = androidx.compose.animation.fadeIn(tween(140)) + androidx.compose.animation.expandVertically(tween(160)),
                         exit = androidx.compose.animation.fadeOut(tween(100)) + androidx.compose.animation.shrinkVertically(tween(120))
                     ) {
-                        Text(error, color = Color(0xFFFF8A91), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        Text(error, color = Color(0xFFAB244A), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             modifier = Modifier.padding(top = 12.dp))
                     }
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = 12.dp)) {
                 listOf("123", "456", "789", " 0⌫").forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(top = 14.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 14.dp)) {
                         row.forEach { ch ->
                             when (ch) {
-                                ' ' -> if (showBio) PinKey(onClick = ::bio) { Icon(Icons.Default.Fingerprint, "Biometrik", Modifier.size(30.dp), tint = Color.White) }
-                                       else Spacer(Modifier.size(76.dp))
-                                '⌫' -> PinKey(onClick = { press("⌫") }) { Icon(Icons.Default.Backspace, "Hapus digit", Modifier.size(26.dp), tint = Color.White) }
-                                else -> PinKey(onClick = { press(ch.toString()) }) { Text(ch.toString(), fontSize = 28.sp, fontWeight = FontWeight.Light, color = Color.White) }
+                                ' ' -> if (showBio) PinKey(onClick = ::bio) { Icon(Icons.Default.Fingerprint, "Biometrik", Modifier.size(30.dp), tint = ink) }
+                                       else Spacer(Modifier.size(62.dp))
+                                '⌫' -> PinKey(onClick = { press("⌫") }) { Icon(Icons.Default.Backspace, "Hapus digit", Modifier.size(26.dp), tint = ink) }
+                                else -> PinKey(onClick = { press(ch.toString()) }) { Text(ch.toString(), fontSize = 28.sp, fontWeight = FontWeight.Light, color = ink) }
                             }
                         }
                     }
@@ -289,8 +266,8 @@ private fun Modifier.bouncyClick(onClick: () -> Unit, onLongClick: (() -> Unit)?
 private fun PinKey(onClick: () -> Unit, content: @Composable () -> Unit) {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Box(
-        Modifier.size(76.dp).clip(CircleShape)
-            .background(Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color(0x14FFFFFF))))
+        Modifier.size(62.dp).shadow(3.dp, CircleShape).clip(CircleShape)
+            .background(Brush.verticalGradient(listOf(Card, Card2)))
             .border(1.dp, Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x1AFFFFFF))), CircleShape)
             .bouncyClick(onClick = {
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
@@ -442,12 +419,19 @@ private fun toastImport(ctx: android.content.Context, r: VaultRepository.ImportR
     android.widget.Toast.makeText(ctx, parts.joinToString(", "), android.widget.Toast.LENGTH_LONG).show()
 }
 
-private class HomeData(val media: List<VaultFile>, val folders: List<File>, val counts: Map<File, Int>, val covers: Map<File, VaultFile?>)
+private data class ImportProgress(val done: Int, val total: Int, val name: String)
+
+internal class VaultCatalog {
+    internal var home: HomeData? = null
+    internal val lists = mutableMapOf<String, List<VaultFile>>()
+}
+
+internal class HomeData(val media: List<VaultFile>, val folders: List<File>, val counts: Map<File, Int>, val covers: Map<File, VaultFile?>, val byType: Map<MediaType?, List<VaultFile>>)
 
 @Composable
 private fun FileInfoDialog(file: VaultFile, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Informasi File") },
+    VaultDialog(onDismissRequest = onDismiss, title = { Text("Informasi File") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Nama: ${file.name}")
             Text("Jenis: ${file.file.extension.uppercase()}")
@@ -463,7 +447,7 @@ private fun FolderInfoDialog(folder: File, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val files = remember(folder) { folder.listFiles()?.filter { it.isFile } ?: emptyList() }
     val total = remember(files) { files.sumOf { it.length() } }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Informasi Folder") },
+    VaultDialog(onDismissRequest = onDismiss, title = { Text("Informasi Folder") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Nama: ${folder.name}")
             Text("Jumlah file: ${files.size}")
@@ -478,22 +462,42 @@ private fun FolderInfoDialog(folder: File, onDismiss: () -> Unit) {
 /* ---------- HOME ---------- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, onFile: (VaultFile, List<VaultFile>) -> Unit, onFav: () -> Unit, onSettings: () -> Unit, onTrash: () -> Unit, onRootFiles: () -> Unit, onChanged: () -> Unit, showBottomNav: Boolean = true, onOpenSearch: () -> Unit = {}) {
+internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, onFile: (VaultFile, List<VaultFile>) -> Unit, onFav: () -> Unit, onSettings: () -> Unit, onTrash: () -> Unit, onRootFiles: () -> Unit, onChanged: () -> Unit, showBottomNav: Boolean = true, onOpenSearch: () -> Unit = {}, requestImport: Boolean = false, onImportHandled: () -> Unit = {}, catalog: VaultCatalog, listState: androidx.compose.foundation.lazy.LazyListState) {
     // Baca daftar file di thread IO (bukan di main thread); data lama tetap tampil selama memuat ulang.
-    val home by produceState<HomeData?>(null, version) {
-        value = withContext(Dispatchers.IO) {
-            val fs = repo.folders(); val everything = repo.allFiles()
+    var home by remember { mutableStateOf(catalog.home) }
+    var refreshing by remember { mutableStateOf(false) }
+    var refreshId by remember { mutableIntStateOf(0) }
+    val refreshContext = LocalContext.current
+    LaunchedEffect(catalog, refreshId) {
+        try {
+            val snapshot = catalog.home?.takeUnless { refreshing } ?: withContext(Dispatchers.IO) {
+            val fs = repo.folders(); val everything = repo.allFiles(fs)
             val byFolder = everything.groupBy { it.file.parentFile }
             HomeData(everything, fs,
                 fs.associateWith { d -> byFolder[d]?.size ?: 0 },
-                fs.associateWith { d -> byFolder[d]?.firstOrNull { it.type != MediaType.COMIC } ?: byFolder[d]?.firstOrNull() })
+                fs.associateWith { d -> byFolder[d]?.firstOrNull { it.type != MediaType.COMIC } ?: byFolder[d]?.firstOrNull() },
+                everything.groupBy { it.type })
+            }
+            catalog.home = snapshot
+            home = snapshot
+            if (refreshing) {
+                catalog.lists.clear()
+                android.widget.Toast.makeText(refreshContext, "Brankas diperbarui", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        } catch (e: java.util.concurrent.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(refreshContext, "Gagal memuat brankas. Tarik untuk mencoba lagi.", android.widget.Toast.LENGTH_LONG).show()
+        } finally {
+            refreshing = false
         }
     }
     val all = home?.media ?: emptyList()
     val folders = home?.folders ?: emptyList()
-    val typeCounts = remember(all) { all.groupingBy { it.type }.eachCount() }
-    val cols = (LocalConfiguration.current.screenWidthDp / 92).coerceIn(4, 10) // lebih banyak kolom saat landscape
-    val shown = remember(all, cols) { all.take(cols * 4).chunked(cols) }
+    var filterName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val visibleMedia = if (filterName == null) all else home?.byType?.get(MediaType.valueOf(filterName!!)).orEmpty()
+    val cols = (LocalConfiguration.current.screenWidthDp / 115).coerceIn(3, 8)
+    val shown = remember(visibleMedia, cols) { visibleMedia.take(cols * 4).chunked(cols) }
     var chooseDest by remember { mutableStateOf(false) }
     var newDialog by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
@@ -511,21 +515,21 @@ fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, on
     var infoFolder by remember { mutableStateOf<File?>(null) }
     var deleteFolder by remember { mutableStateOf<File?>(null) }
     val scope = rememberCoroutineScope()
-    val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
     var importing by remember { mutableStateOf(false) }
     var importHidden by remember { mutableStateOf(false) }
     var cancelImport by remember { mutableStateOf(false) }
     val importCancelSignal = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
-    var importDone by remember { mutableIntStateOf(0) }; var importTotal by remember { mutableIntStateOf(0) }; var importName by remember { mutableStateOf("") }
-    val listState = rememberLazyListState()
+    val progress = remember { kotlinx.coroutines.flow.MutableStateFlow(ImportProgress(0, 0, "")) }
+    val (importDone, importTotal, importName) = progress.collectAsState().value
     val picker = rememberLauncherForActivityResult(PickDocsForMove()) { uris: List<Uri> ->
         val f = target ?: repo.folders().firstOrNull() ?: repo.rootFolder()
         if (uris.isNotEmpty()) scope.launch {
+            progress.value = ImportProgress(0, uris.size, "")
             importCancelSignal.set(false); cancelImport = false; importHidden = false; importing = true
             try {
                 val r = withContext(Dispatchers.IO) {
                     repo.import(f, uris, repo.moveOriginals, shouldContinue = { !importCancelSignal.get() }) { done, total, name ->
-                        mainHandler.post { importDone = done; importTotal = total; importName = name }
+                        progress.value = ImportProgress(done, total, name)
                     }
                 }
                 toastImport(ctx, r)
@@ -535,25 +539,34 @@ fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, on
         }
     }
     fun launchPicker(dest: File) { target = dest; ExternalFlow.active = true; picker.launch(arrayOf("*/*")) }
-    Scaffold(containerColor = Bg,
+    fun addFiles() {
+            when (folders.size) {
+                0 -> { android.widget.Toast.makeText(ctx, "Buat folder dulu untuk menyimpan file", android.widget.Toast.LENGTH_SHORT).show(); newDialog = true }
+                1 -> launchPicker(folders[0])
+                else -> chooseDest = true
+            }
+    }
+    LaunchedEffect(requestImport, home != null) {
+        if (requestImport && home != null) {
+            onImportHandled()
+            addFiles()
+        }
+    }
+    Scaffold(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = { if (selectedFiles.isNotEmpty()) TopAppBar(title = { Text("${selectedFiles.size} dipilih") },
             navigationIcon = { IconButton(onClick = { selectedFiles.clear() }) { Icon(Icons.Default.Close, "Batal pilih") } },
             actions = {
                 IconButton(onClick = { val chosen = selectedFiles.toList(); selectedFiles.clear(); exportFiles(chosen) }) { Icon(Icons.Default.FileDownload, "Keluarkan file") }
                 IconButton(onClick = { selectedFiles.forEach { repo.setFav(it, true) }; selectedFiles.clear(); onChanged() }) { Icon(Icons.Default.Favorite, "Favorit") }
                 IconButton(onClick = { val chosen = selectedFiles.toList(); selectedFiles.clear(); scope.launch { withContext(Dispatchers.IO) { chosen.forEach(repo::delete) }; onChanged() } }) { Icon(Icons.Default.Delete, "Pindahkan ke Sampah") }
-            }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg)) },
-        floatingActionButton = { ExtendedFloatingActionButton(onClick = {
-            when (folders.size) {
-                0 -> { android.widget.Toast.makeText(ctx, "Buat folder dulu untuk menyimpan file", android.widget.Toast.LENGTH_SHORT).show(); newDialog = true }
-                1 -> launchPicker(folders[0])
-                else -> chooseDest = true
-            }
+            }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)) },
+        floatingActionButton = { if (showBottomNav) ExtendedFloatingActionButton(onClick = {
+            addFiles()
         }, expanded = listState.isScrollingUp(), containerColor = Accent, contentColor = Color.White,
             icon = { Icon(Icons.Default.Add, null) }, text = { Text("Tambah") }) },
         bottomBar = { if (showBottomNav) NavigationBar(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp).clip(RoundedCornerShape(26.dp))
-                .border(1.dp, Color(0x665F79A8), RoundedCornerShape(26.dp)),
+                .border(1.dp, Color(0x66708D7D), RoundedCornerShape(26.dp)),
             containerColor = Color(0xFF0D1527)
         ) {
                 NavigationBarItem(true, {}, { Icon(Icons.Default.Home, null) }, label = { Text("Beranda") })
@@ -562,87 +575,66 @@ fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, on
                 NavigationBarItem(false, onSettings, { Icon(Icons.Default.Settings, null) }, label = { Text("Pengaturan") })
             }
         }) { pad ->
-        LazyColumn(state = listState, modifier = Modifier.padding(pad).background(Brush.verticalGradient(listOf(Color(0xFF10234A), Bg, Color(0xFF080E19)))).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item {
-                Row(Modifier.padding(top = 18.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(remember { greetingNow() }.uppercase(), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                        Text("Dhika App", fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                        Text("Semua file aman, dalam satu tempat", color = Muted, fontSize = 12.sp)
-                    }
-                    IconButton(onTrash, modifier = Modifier.glassSurface(RoundedCornerShape(50.dp)).size(46.dp)) { Icon(Icons.Default.DeleteOutline, "Sampah") }
+        val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+        PullToRefreshBox(state = pull, indicator = {
+            if (refreshing || pull.distanceFraction > 0f) {
+                val rotation = if (refreshing) androidx.compose.animation.core.rememberInfiniteTransition(label = "Refresh")
+                    .animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(
+                        tween(750, easing = androidx.compose.animation.core.LinearEasing)), label = "Putaran").value
+                else pull.distanceFraction.coerceIn(0f, 1f) * 270f
+                Surface(Modifier.align(Alignment.TopCenter).padding(top = 6.dp), shape = CircleShape, shadowElevation = 4.dp) {
+                    Image(painterResource(R.drawable.vault_mark), "Memperbarui brankas",
+                        Modifier.size(46.dp).padding(8.dp).graphicsLayer { rotationZ = rotation })
                 }
             }
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(Triple("Foto", MediaType.PHOTO, Icons.Default.Image), Triple("Video", MediaType.VIDEO, Icons.Default.PlayCircle), Triple("Komik", MediaType.COMIC, Icons.Default.MenuBook)).forEach { (n, t, icon) ->
-                        // Angka naik perlahan saat data selesai dimuat.
-                        val animated by animateIntAsState(typeCounts[t] ?: 0, tween(700))
-                        Column(Modifier.weight(1f).glassSurface(RoundedCornerShape(18.dp)).padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0x332F7BFF)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = Accent, modifier = Modifier.size(19.dp)) }
-                            Spacer(Modifier.height(8.dp))
-                            Text("$animated", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text(n, color = Muted, fontSize = 12.sp)
-                        }
-                    }
+        }, isRefreshing = refreshing, onRefresh = {
+            if (!refreshing) { refreshing = true; refreshId++ }
+        }, modifier = Modifier.fillMaxSize().padding(pad)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item(key = "cover", contentType = "cover") {
+                VaultDashboardHeader(all.size, folders.size, home != null, onOpenSearch, onFav, onTrash)
+            }
+            item(key = "folders-heading", contentType = "heading") {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Folder saya", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = { newDialog = true }) { Icon(Icons.Default.Add, null); Text("Buat folder") }
                 }
             }
-            item {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card)
-                        .border(1.dp, Line, RoundedCornerShape(18.dp)).clickable { onOpenSearch() }
-                        .padding(horizontal = 16.dp, vertical = 15.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.Search, null, tint = Muted)
-                    Spacer(Modifier.width(12.dp))
-                    Text("Cari file atau folder…", color = Muted, modifier = Modifier.weight(1f))
-                }
-            }
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Folder Saya", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-                        Text("Akses cepat ke koleksi pribadi", color = Muted, fontSize = 11.sp)
-                    }
-                    Text("${folders.size} folder", color = Muted, fontSize = 11.sp)
-                }
-            }
-            item {
+            if (folders.isNotEmpty()) item(key = "folder-strip", contentType = "folder-strip") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(folders, key = { it.absolutePath }) { f ->
+                    items(folders, key = { it.absolutePath }, contentType = { "folder" }) { f ->
                         val cover = home?.covers?.get(f)
-                        Column(Modifier.width(124.dp).glassSurface(RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp))
+                        Column(Modifier.width(152.dp).glassSurface(RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp))
                             .bouncyClick(onClick = { onFolder(f) }, onLongClick = { actionFolder = f })) {
-                            Box(Modifier.fillMaxWidth().height(86.dp).background(Brush.linearGradient(listOf(Color(0xFF1B2D57), Color(0xFF0F1A33)))), contentAlignment = Alignment.Center) {
+                            Box(Modifier.fillMaxWidth().height(104.dp).background(Brush.linearGradient(listOf(Color(0xFFB3DCF1), Color(0xFFE5F4FC)))), contentAlignment = Alignment.Center) {
                                 if (cover != null) FolderCover(repo, cover) else Icon(Icons.Default.Folder, null, tint = Accent, modifier = Modifier.size(38.dp))
                                 Text("${home?.counts?.get(f) ?: 0}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color(0x99000000), RoundedCornerShape(10.dp)).padding(horizontal = 7.dp, vertical = 2.dp))
                             }
                             Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                                 Text(f.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                Text("${home?.counts?.get(f) ?: 0} item", fontSize = 11.sp, color = Muted)
+                                
                             }
                         }
                     }
-                    item {
-                        Column(Modifier.width(124.dp).height(136.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, Color(0x665F79A8), RoundedCornerShape(18.dp))
-                            .bouncyClick(onClick = { newDialog = true }), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0x332F7BFF)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, null, tint = Accent) }
-                            Spacer(Modifier.height(8.dp))
-                            Text("Folder Baru", fontSize = 12.sp, color = Muted)
-                        }
+                }
+            }
+            item(key = "recent-heading", contentType = "heading") {
+                Text("Media terbaru", style = MaterialTheme.typography.titleLarge)
+            }
+            item(key = "filters", contentType = "filters") {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(null to "Semua", MediaType.PHOTO to "Foto", MediaType.VIDEO to "Video", MediaType.COMIC to "Komik").forEach { (type, label) ->
+                        FilterChip(selected = filterName == type?.name, onClick = { filterName = type?.name },
+                            label = { Text(label) }, shape = CircleShape)
                     }
                 }
             }
-            item {
-                Column {
-                    Text("Media Terbaru", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-                    Text("Lanjutkan membuka foto, video, dan komik", color = Muted, fontSize = 11.sp)
-                }
-            }
-            if (home != null && shown.isEmpty()) item {
+            if (home != null && all.isNotEmpty() && shown.isEmpty()) item { Text("Belum ada file dalam kategori ini.", color = Muted) }
+            if (home != null && all.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(painterResource(R.drawable.vault_mark), null, Modifier.size(48.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text("Brankas masih kosong.\nTekan + untuk menambah foto, video, atau komik.",
                         color = Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(Modifier.height(14.dp))
@@ -651,13 +643,14 @@ fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, on
                     }
                 }
             }
-            items(shown) { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { file -> Thumb(repo, file, Modifier.weight(1f), selected = if (selectedFiles.isNotEmpty()) selectedFiles.contains(file) else null, onToggle = { if (selectedFiles.contains(file)) selectedFiles.remove(file) else selectedFiles.add(file) }, onLongClick = { if (!selectedFiles.contains(file)) selectedFiles.add(file) }) { if (selectedFiles.isNotEmpty()) { if (selectedFiles.contains(file)) selectedFiles.remove(file) else selectedFiles.add(file) } else onFile(file, all) } }; repeat(cols - row.size) { Spacer(Modifier.weight(1f)) } }
+            items(shown, key = { it.first().file.absolutePath }, contentType = { "media-row" }) { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { file -> Thumb(repo, file, Modifier.weight(1f), selected = if (selectedFiles.isNotEmpty()) selectedFiles.contains(file) else null, onToggle = { if (selectedFiles.contains(file)) selectedFiles.remove(file) else selectedFiles.add(file) }, onLongClick = { if (file !in selectedFiles) selectedFiles.add(file) }) { if (selectedFiles.isNotEmpty()) { if (selectedFiles.contains(file)) selectedFiles.remove(file) else selectedFiles.add(file) } else onFile(file, visibleMedia) } }; repeat(cols - row.size) { Spacer(Modifier.weight(1f)) } }
             }
             item { Spacer(Modifier.height(80.dp)) }
         }
+        }
     }
-    if (importing && !importHidden) AlertDialog(onDismissRequest = { importHidden = true }, title = { Text("Mengimpor file") },
+    if (importing && !importHidden) VaultDialog(onDismissRequest = { importHidden = true }, icon = { VaultMark(importDone) }, title = { Text("Mengimpor file") },
         text = { Column { LinearProgressIndicator(progress = { if (importTotal == 0) 0f else importDone.toFloat() / importTotal }, Modifier.fillMaxWidth()); Text("$importDone dari $importTotal file\n$importName", color = Muted) } },
         confirmButton = { ConfirmButton("Sembunyikan") { importHidden = true } },
         dismissButton = { CancelButton(if (cancelImport) "Membatalkan…" else "Batal", enabled = !cancelImport) { importCancelSignal.set(true); cancelImport = true } })
@@ -665,7 +658,7 @@ fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, on
         "Impor berjalan · $importDone dari $importTotal · Tampilkan",
         if (importTotal == 0) null else importDone.toFloat() / importTotal
     ) { importHidden = false }
-    if (chooseDest) AlertDialog(onDismissRequest = { chooseDest = false }, title = { Text("Simpan ke folder") }, confirmButton = {},
+    if (chooseDest) VaultDialog(onDismissRequest = { chooseDest = false }, title = { Text("Simpan ke folder") }, confirmButton = {},
         dismissButton = { CancelButton("Batal") { chooseDest = false } },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -695,11 +688,14 @@ fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, on
         })
     if (newDialog) NameDialog("Folder Baru", "") { n -> newDialog = false; if (n != null) { if (repo.createFolder(n)) onChanged() else android.widget.Toast.makeText(ctx, "Nama folder tidak valid atau sudah ada", android.widget.Toast.LENGTH_SHORT).show() } }
     actionFile?.let { file ->
-        AlertDialog(
+        VaultDialog(
             onDismissRequest = { actionFile = null },
+            icon = { Icon(Icons.Default.Description, null, tint = Accent) },
             title = { Text(file.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
             text = {
                 Column {
+                    Text(file.file.extension.uppercase(), color = Muted, style = MaterialTheme.typography.labelMedium)
+                    ActionRow(Icons.Default.CheckCircle, "Pilih beberapa") { actionFile = null; selectedFiles.add(file) }
                     ActionRow(Icons.Default.Info, "Informasi") { actionFile = null; infoFile = file }
                     ActionRow(Icons.Default.Delete, "Pindahkan ke Sampah", destructive = true) { actionFile = null; deleteFile = file }
                 }
@@ -709,13 +705,16 @@ fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, on
         )
     }
     infoFile?.let { FileInfoDialog(it) { infoFile = null } }
-    deleteFile?.let { file -> AlertDialog(onDismissRequest = { deleteFile = null }, title = { Text("Hapus file?") }, text = { Text("File akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFile = null; scope.launch { withContext(Dispatchers.IO) { repo.delete(file) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { deleteFile = null } }) }
+    deleteFile?.let { file -> VaultDialog(onDismissRequest = { deleteFile = null }, icon = { Icon(Icons.Default.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) }, title = { Text("Hapus file?") }, text = { Text("File akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFile = null; scope.launch { withContext(Dispatchers.IO) { repo.delete(file) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { deleteFile = null } }) }
     actionFolder?.let { folder ->
-        AlertDialog(
+        VaultDialog(
             onDismissRequest = { actionFolder = null },
+            icon = { Icon(Icons.Default.Folder, null, tint = Accent) },
             title = { Text(folder.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
             text = {
                 Column {
+                    Text("${home?.counts?.get(folder) ?: 0} file", color = Muted)
+                    ActionRow(Icons.Default.FolderOpen, "Buka folder") { actionFolder = null; onFolder(folder) }
                     ActionRow(Icons.Default.Edit, "Ganti Nama") { actionFolder = null; renameFolderTarget = folder }
                     ActionRow(Icons.Default.Info, "Informasi") { actionFolder = null; infoFolder = folder }
                     ActionRow(Icons.Default.Delete, "Hapus Folder", destructive = true) { actionFolder = null; deleteFolder = folder }
@@ -733,19 +732,19 @@ fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) -> Unit, on
         }
     } }
     infoFolder?.let { FolderInfoDialog(it) { infoFolder = null } }
-    deleteFolder?.let { folder -> AlertDialog(onDismissRequest = { deleteFolder = null }, title = { Text("Hapus folder?") }, text = { Text("Isi folder akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFolder = null; scope.launch { withContext(Dispatchers.IO) { repo.deleteFolder(folder) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { deleteFolder = null } }) }
+    deleteFolder?.let { folder -> VaultDialog(onDismissRequest = { deleteFolder = null }, icon = { Icon(Icons.Default.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) }, title = { Text("Hapus folder?") }, text = { Text("Isi folder akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFolder = null; scope.launch { withContext(Dispatchers.IO) { repo.deleteFolder(folder) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { deleteFolder = null } }) }
 }
-private val Color0d = androidx.compose.ui.graphics.Color(0xCC0D1527)
+private val Color0d get() = if (nightMode) Card else androidx.compose.ui.graphics.Color(0xFFF1F9FF)
 
 private fun Modifier.glassSurface(shape: RoundedCornerShape = RoundedCornerShape(20.dp)): Modifier =
     this.clip(shape)
-        .background(Brush.linearGradient(listOf(Color(0xCC263B61), Color(0x99202D49), Color(0xAA111B30))))
+        .background(Brush.linearGradient(listOf(Card, Card2, Bg)))
         .border(1.dp, Brush.linearGradient(listOf(Color(0x99B9D2FF), Color(0x224F83D8), Color(0x667A91B8))), shape)
 
 @Composable
 fun NameDialog(title: String, init: String, done: (String?) -> Unit) {
     var t by remember { mutableStateOf(init) }
-    AlertDialog(onDismissRequest = { done(null) }, title = { Text(title) },
+    VaultDialog(onDismissRequest = { done(null) }, title = { Text(title) },
         text = { OutlinedTextField(t, { t = it }, singleLine = true, placeholder = { Text("Nama folder") }) },
         confirmButton = { ConfirmButton("Simpan") { done(t.ifBlank { null }) } },
         dismissButton = { CancelButton("Batal") { done(null) } })
@@ -754,7 +753,7 @@ fun NameDialog(title: String, init: String, done: (String?) -> Unit) {
 /* ---------- FOLDER / FAVORIT ---------- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, onBack: () -> Unit, onFile: (VaultFile, List<VaultFile>, Int, Int) -> Unit, onChanged: () -> Unit, initialScrollIndex: Int = 0, initialScrollOffset: Int = 0, rootFiles: Boolean = false, onHome: () -> Unit = onBack, onRootFiles: () -> Unit = onBack, onFav: () -> Unit = onBack, onSettings: () -> Unit = onBack, clipboard: List<VaultFile> = emptyList(), onClipboardChange: (List<VaultFile>) -> Unit = {}, showBottomNav: Boolean = true) {
+internal fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, onBack: () -> Unit, onFile: (VaultFile, List<VaultFile>, Int, Int) -> Unit, onChanged: () -> Unit, initialScrollIndex: Int = 0, initialScrollOffset: Int = 0, rootFiles: Boolean = false, onHome: () -> Unit = onBack, onRootFiles: () -> Unit = onBack, onFav: () -> Unit = onBack, onSettings: () -> Unit = onBack, clipboard: List<VaultFile> = emptyList(), onClipboardChange: (List<VaultFile>) -> Unit = {}, showBottomNav: Boolean = true, catalog: VaultCatalog, requestImport: Boolean = false, onImportHandled: () -> Unit = {}) {
     val tabKey = if (rootFiles) "root" else folder?.absolutePath ?: "fav"
     var tab by remember { mutableStateOf(TabMemory.get(tabKey)) }
     val sel = remember { mutableStateListOf<VaultFile>() }
@@ -766,12 +765,24 @@ fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, onBack: () 
     var selMenu by remember { mutableStateOf(false) }
     var sortSpec by remember(tabKey) { mutableStateOf(SortSpec.decode(repo.sortSpecFor(tabKey))) }
     // Menu "Gambar" kini menampilkan semua jenis media (foto, video, komik) lewat tab, bukan hanya foto.
-    val source = remember(version, rootFiles, folder) { if (rootFiles) repo.rootFiles() else if (folder == null) repo.favorites() else repo.files(folder) }
-    val tabCounts = remember(source) { source.groupingBy { it.type }.eachCount() + (null to source.size) }
-    val items = remember(source, tab, sortSpec, folderSearch) {
-        val filtered = if (tab == null) source else source.filter { it.type == tab }
-        sortFiles(filtered.filter { folderSearch.isBlank() || it.name.contains(folderSearch, ignoreCase = true) }, sortSpec) { fileTypeSortRank(it) }
+    val loaded by produceState<List<VaultFile>?>(catalog.lists[tabKey], catalog, tabKey) {
+        value = catalog.lists[tabKey] ?: withContext(Dispatchers.IO) {
+            if (rootFiles) repo.rootFiles() else if (folder == null) repo.favorites() else repo.files(folder)
+        }.also { if (rootFiles || folder == null) catalog.lists[tabKey] = it }
     }
+    val source = loaded.orEmpty()
+    val tabCounts = remember(source) { source.groupingBy { it.type }.eachCount() + (null to source.size) }
+    val sorted by produceState<List<VaultFile>?>(null, source, tab, sortSpec, folderSearch) {
+        val type = tab
+        val query = folderSearch
+        val order = sortSpec
+        val files = source
+        value = withContext(Dispatchers.IO) {
+            sortFiles(files.filter { (type == null || it.type == type) &&
+                (query.isBlank() || it.name.contains(query, ignoreCase = true)) }, order, ::fileTypeSortRank)
+        }
+    }
+    val items = sorted.orEmpty()
     // Bila tab aktif kosong tetapi tab lain berisi, pindah otomatis supaya file yang baru diunggah langsung terlihat.
     LaunchedEffect(source) {
         if ((tabCounts[tab] ?: 0) == 0) {
@@ -791,12 +802,12 @@ fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, onBack: () 
     val removeOriginals = rememberOriginalsRemover()
     val exportFiles = rememberExportUi(repo, onChanged)
     val scope = rememberCoroutineScope()
-    val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
     var importing by remember { mutableStateOf(false) }
     var importHidden by remember { mutableStateOf(false) }
     var cancelImport by remember { mutableStateOf(false) }
     val importCancelSignal = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
-    var importDone by remember { mutableIntStateOf(0) }; var importTotal by remember { mutableIntStateOf(0) }; var importName by remember { mutableStateOf("") }
+    val progress = remember { kotlinx.coroutines.flow.MutableStateFlow(ImportProgress(0, 0, "")) }
+    val (importDone, importTotal, importName) = progress.collectAsState().value
     var confirmDelete by remember { mutableStateOf(false) }
     var actionFile by remember { mutableStateOf<VaultFile?>(null) }
     var coverTarget by remember { mutableStateOf<VaultFile?>(null) }
@@ -808,11 +819,12 @@ fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, onBack: () 
     val picker = rememberLauncherForActivityResult(PickDocsForMove()) { uris ->
         val destination = folder ?: if (rootFiles) repo.rootFolder() else null
         if (uris.isNotEmpty()) destination?.let { f -> scope.launch {
+            progress.value = ImportProgress(0, uris.size, "")
             importCancelSignal.set(false); cancelImport = false; importHidden = false; importing = true
             try {
                 val r = withContext(Dispatchers.IO) {
                     repo.import(f, uris, repo.moveOriginals, shouldContinue = { !importCancelSignal.get() }) { done, total, name ->
-                        mainHandler.post { importDone = done; importTotal = total; importName = name }
+                        progress.value = ImportProgress(done, total, name)
                     }
                 }
                 toastImport(ctx, r)
@@ -821,7 +833,16 @@ fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, onBack: () 
             } finally { importing = false; importHidden = false; cancelImport = false; importCancelSignal.set(false) }
         } }
     }
-    Scaffold(containerColor = Bg,
+    LaunchedEffect(requestImport) {
+        if (rootFiles && requestImport) {
+            onImportHandled()
+            if (!importing) {
+                ExternalFlow.active = true
+                picker.launch(arrayOf("*/*"))
+            }
+        }
+    }
+    Scaffold(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = { TopAppBar(title = { Text(if (sel.isNotEmpty()) "${sel.size} dipilih" else if (rootFiles) "Di Luar Folder" else folder?.name ?: "Favorit") },
             navigationIcon = { if (sel.isNotEmpty()) IconButton({ sel.clear() }) { Icon(Icons.Default.Close, "Batal pilih") } else if (!rootFiles && folder != null) IconButton(onBack) { Icon(Icons.Default.ArrowBack, "Kembali") } },
             actions = {
@@ -856,15 +877,15 @@ fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, onBack: () 
                         }
                     }
                 }
-            }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg)) },
-        floatingActionButton = { if (folder != null || rootFiles) ExtendedFloatingActionButton(
+            }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)) },
+        floatingActionButton = { if (folder != null || (rootFiles && showBottomNav)) ExtendedFloatingActionButton(
             onClick = { ExternalFlow.active = true; picker.launch(arrayOf("*/*")) },
             expanded = gridState.isScrollingUp() || items.size < 12, containerColor = Accent, contentColor = Color.White,
             icon = { Icon(Icons.Default.Add, null) }, text = { Text("Tambah") }) },
         bottomBar = {
             if (showBottomNav && (folder == null || rootFiles)) NavigationBar(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp).clip(RoundedCornerShape(26.dp))
-                    .border(1.dp, Color(0x665F79A8), RoundedCornerShape(26.dp)),
+                    .border(1.dp, Color(0x66708D7D), RoundedCornerShape(26.dp)),
                 containerColor = Color0d
             ) {
                 NavigationBarItem(false, onHome, { Icon(Icons.Default.Home, null) }, label = { Text("Beranda") })
@@ -879,11 +900,12 @@ fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, onBack: () 
                         onClipboardChange(emptyList())
                         onChanged()
                     }
-                }, modifier = Modifier.fillMaxWidth()) {
+                }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Default.ContentPaste, null)
                     Spacer(Modifier.width(8.dp))
                     Text("Tempel " + clipboard.size + " file")
                 }
+                IconButton(onClick = { onClipboardChange(emptyList()) }) { Icon(Icons.Default.Close, "Batalkan salin") }
             }
         }) { pad ->
         Column(Modifier.padding(pad)) {
@@ -908,14 +930,15 @@ fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, onBack: () 
                     shape = RoundedCornerShape(12.dp)
                 )
             }
-            if (items.isEmpty() && !importing) EmptyState(tab, if (folder == null && !rootFiles) "Tandai file dengan ikon hati supaya muncul di sini." else "Tekan Tambah untuk menyimpan file ke sini.")
+            if (loaded == null || sorted == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else if (items.isEmpty() && !importing) EmptyState(tab, if (folder == null && !rootFiles) "Tandai file dengan ikon hati supaya muncul di sini." else "Tekan Tambah untuk menyimpan file ke sini.")
             Box(Modifier.fillMaxSize()) {
                 LazyVerticalGrid(state = gridState, columns = GridCells.Adaptive(minSize = 104.dp), contentPadding = PaddingValues(start = 10.dp, top = 4.dp, end = 10.dp, bottom = 88.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(items, key = { it.file.absolutePath }) { f ->
                         Thumb(repo, f,
                             selected = if (sel.isNotEmpty()) sel.contains(f) else null,
                             onToggle = { if (sel.contains(f)) sel.remove(f) else sel.add(f) },
-                            onLongClick = { if (!sel.contains(f)) sel.add(f) }
+                            onLongClick = { if (f !in sel) sel.add(f) }
                         ) {
                             if (sel.isNotEmpty()) {
                                 if (sel.contains(f)) sel.remove(f) else sel.add(f)
@@ -927,7 +950,7 @@ fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, onBack: () 
             }
         }
     }
-    if (importing && !importHidden) AlertDialog(onDismissRequest = { importHidden = true }, title = { Text("Mengimpor file") },
+    if (importing && !importHidden) VaultDialog(onDismissRequest = { importHidden = true }, icon = { VaultMark(importDone) }, title = { Text("Mengimpor file") },
         text = { Column { LinearProgressIndicator(progress = { if (importTotal == 0) 0f else importDone.toFloat() / importTotal }, Modifier.fillMaxWidth()); Text("$importDone dari $importTotal file\n$importName", color = Muted) } },
         confirmButton = { ConfirmButton("Sembunyikan") { importHidden = true } },
         dismissButton = { CancelButton(if (cancelImport) "Membatalkan…" else "Batal", enabled = !cancelImport) { importCancelSignal.set(true); cancelImport = true } })
@@ -935,20 +958,23 @@ fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, onBack: () 
         "Impor berjalan · $importDone dari $importTotal · Tampilkan",
         if (importTotal == 0) null else importDone.toFloat() / importTotal
     ) { importHidden = false }
-    if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Konfirmasi Hapus") }, text = { Text("${sel.size} file akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { val selected = sel.toList(); sel.clear(); confirmDelete = false; scope.launch { withContext(Dispatchers.IO) { selected.forEach(repo::delete) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { confirmDelete = false } })
+    if (confirmDelete) VaultDialog(onDismissRequest = { confirmDelete = false }, icon = { Icon(Icons.Default.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) }, title = { Text("Konfirmasi Hapus") }, text = { Text("${sel.size} file akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { val selected = sel.toList(); sel.clear(); confirmDelete = false; scope.launch { withContext(Dispatchers.IO) { selected.forEach(repo::delete) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { confirmDelete = false } })
     if (rename && folder != null) NameDialog("Ubah Nama", folder.name) { n -> rename = false; if (n != null) { if (repo.renameFolder(folder, n)) { onChanged(); onBack() } else android.widget.Toast.makeText(ctx, "Nama folder tidak valid atau sudah ada", android.widget.Toast.LENGTH_SHORT).show() } }
-    if (moveDlg) AlertDialog({ moveDlg = false }, title = { Text("Pindahkan ke") }, confirmButton = {},
+    if (moveDlg) VaultDialog({ moveDlg = false }, title = { Text("Pindahkan ke") }, confirmButton = {},
         text = { Column { repo.folders().filter { it != folder }.forEach { d -> Button({
             val selected = sel.toList()
             moveDlg = false
             scope.launch { withContext(Dispatchers.IO) { selected.forEach { repo.move(it, d) } }; sel.clear(); onChanged() }
         }, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) { Text(d.name) } } } })
     actionFile?.let { file ->
-        AlertDialog(
+        VaultDialog(
             onDismissRequest = { actionFile = null },
+            icon = { Icon(Icons.Default.Description, null, tint = Accent) },
             title = { Text(file.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
             text = {
                 Column {
+                    Text(file.file.extension.uppercase(), color = Muted, style = MaterialTheme.typography.labelMedium)
+                    ActionRow(Icons.Default.CheckCircle, "Pilih beberapa") { actionFile = null; sel.add(file) }
                     ActionRow(Icons.Default.Info, "Informasi") { actionFile = null; infoFile = file }
                     ActionRow(Icons.Default.Delete, "Pindahkan ke Sampah", destructive = true) { actionFile = null; deleteFile = file }
                 }
@@ -958,10 +984,10 @@ fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, onBack: () 
         )
     }
     infoFile?.let { FileInfoDialog(it) { infoFile = null } }
-    deleteFile?.let { file -> AlertDialog(onDismissRequest = { deleteFile = null }, title = { Text("Hapus file?") }, text = { Text("File akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFile = null; scope.launch { withContext(Dispatchers.IO) { repo.delete(file) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { deleteFile = null } }) }
+    deleteFile?.let { file -> VaultDialog(onDismissRequest = { deleteFile = null }, icon = { Icon(Icons.Default.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) }, title = { Text("Hapus file?") }, text = { Text("File akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFile = null; scope.launch { withContext(Dispatchers.IO) { repo.delete(file) }; onChanged() } } }, dismissButton = { CancelButton("Tidak") { deleteFile = null } }) }
 
     if (infoFolder && folder != null) FolderInfoDialog(folder) { infoFolder = false }
-    if (deleteFolder && folder != null) AlertDialog(onDismissRequest = { deleteFolder = false }, title = { Text("Hapus folder?") }, text = { Text("Isi folder akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFolder = false; scope.launch { withContext(Dispatchers.IO) { repo.deleteFolder(folder) }; onChanged(); onBack() } } }, dismissButton = { CancelButton("Tidak") { deleteFolder = false } })
+    if (deleteFolder && folder != null) VaultDialog(onDismissRequest = { deleteFolder = false }, icon = { Icon(Icons.Default.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) }, title = { Text("Hapus folder?") }, text = { Text("Isi folder akan dipindahkan ke Sampah selama 30 hari.") }, confirmButton = { ConfirmButton("Ya, hapus", destructive = true) { deleteFolder = false; scope.launch { withContext(Dispatchers.IO) { repo.deleteFolder(folder) }; onChanged(); onBack() } } }, dismissButton = { CancelButton("Tidak") { deleteFolder = false } })
     if (sortSheet) SortSheet(
         current = sortSpec,
         onChange = { new ->
@@ -985,8 +1011,15 @@ fun SettingsScreen(pm: PinManager, repo: VaultRepository, onChanged: () -> Unit,
     var confirmThumbs by remember { mutableStateOf(false) }
     val backup = rememberBackupUi(repo, onChanged)
     var moveOrig by remember { mutableStateOf(repo.moveOriginals) }
-    Scaffold(containerColor = Bg, topBar = { TopAppBar(title = { Text("Pengaturan") }, navigationIcon = { IconButton(onBack) { Icon(Icons.Default.ArrowBack, null) } }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg)) }) { pad ->
+    Scaffold(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground, topBar = { TopAppBar(title = { Text("Pengaturan") }, navigationIcon = { IconButton(onBack) { Icon(Icons.Default.ArrowBack, null) } }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)) }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Tema gelap", Modifier.weight(1f))
+                Switch(nightMode, onCheckedChange = {
+                    nightMode = it
+                    ctx.getSharedPreferences("appearance", 0).edit().putBoolean("dark", it).apply()
+                })
+            }
             Text("Keamanan", color = Muted, fontWeight = FontWeight.SemiBold)
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Card).clickable { pinDlg = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Lock, null, tint = Accent); Spacer(Modifier.width(12.dp)); Text("Ubah PIN", Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, null, tint = Muted)
@@ -1009,7 +1042,7 @@ fun SettingsScreen(pm: PinManager, repo: VaultRepository, onChanged: () -> Unit,
                 Icon(Icons.Default.DriveFileMove, null, tint = Accent)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text("Pindahkan file asli")
-                    Text("Setelah diimpor, file asli dihapus dari galeri/penyimpanan sehingga hanya tersimpan (terenkripsi) di aplikasi ini.", color = Muted, fontSize = 12.sp)
+                    Text("Hapus file asli setelah berhasil diimpor.", color = Muted, fontSize = 12.sp)
                 }
                 Switch(moveOrig, { moveOrig = it; repo.moveOriginals = it })
             }
@@ -1017,10 +1050,10 @@ fun SettingsScreen(pm: PinManager, repo: VaultRepository, onChanged: () -> Unit,
                 Icon(Icons.Default.Refresh, null, tint = Accent)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text("Perbarui thumbnail")
-                    Text("Buat ulang thumbnail video & komik. Sampul CBZ yang kamu pilih sendiri tetap aman.", color = Muted, fontSize = 12.sp)
+                    Text("Segarkan pratinjau video dan komik. Sampul pilihan tetap tersimpan.", color = Muted, fontSize = 12.sp)
                 }
             }
-            if (confirmThumbs) AlertDialog(
+            if (confirmThumbs) VaultDialog(
                 onDismissRequest = { confirmThumbs = false },
                 title = { Text("Perbarui thumbnail?") },
                 text = { Text("Thumbnail video dan komik akan dibuat ulang saat terlihat. Proses berjalan di latar belakang.") },
@@ -1043,10 +1076,10 @@ fun SettingsScreen(pm: PinManager, repo: VaultRepository, onChanged: () -> Unit,
             }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Card).clickable { backup.startRestore() }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Restore, null, tint = Accent)
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Text("Pulihkan Backup"); Text("Buka file backup, termasuk setelah aplikasi dipasang ulang", color = Muted, fontSize = 12.sp) }
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Text("Pulihkan Backup"); Text("Pulihkan isi brankas dari cadangan.", color = Muted, fontSize = 12.sp) }
                 Icon(Icons.Default.ChevronRight, null, tint = Muted)
             }
-            Text("Backup berisi folder, foto, video, komik, dan favorit dalam satu file .dhikabak yang dienkripsi dengan password pilihanmu. PIN tidak disertakan. Buat backup sebelum menghapus aplikasi: tanpa backup, file di brankas tidak bisa dipulihkan.", color = Muted, fontSize = 12.sp)
+            Text("Cadangan .dhikabak dilindungi password dan tidak menyertakan PIN. Cadangkan sebelum menghapus aplikasi.", color = Muted, fontSize = 12.sp)
             Text("Tentang", color = Muted, fontWeight = FontWeight.SemiBold)
             val versionName = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "-"
             Row(
@@ -1062,13 +1095,14 @@ fun SettingsScreen(pm: PinManager, repo: VaultRepository, onChanged: () -> Unit,
                 if (checkingUpdates) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 else Icon(Icons.Default.ChevronRight, null, tint = Muted)
             }
+            SupportLinks()
         }
     }
     if (pinDlg) {
         var old by remember { mutableStateOf("") }; var new by remember { mutableStateOf("") }
         val kb = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword)
         val hide = androidx.compose.ui.text.input.PasswordVisualTransformation()
-        AlertDialog({ pinDlg = false }, title = { Text("Ubah PIN") },
+        VaultDialog({ pinDlg = false }, title = { Text("Ubah PIN") },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(old, { if (it.length <= 4) old = it }, label = { Text("PIN lama") }, singleLine = true, keyboardOptions = kb, visualTransformation = hide)
                 OutlinedTextField(new, { if (it.length <= 4) new = it }, label = { Text("PIN baru (4 digit)") }, singleLine = true, keyboardOptions = kb, visualTransformation = hide) } },
@@ -1087,8 +1121,10 @@ fun TrashScreen(repo: VaultRepository, onBack: () -> Unit, onChanged: () -> Unit
     var version by remember { mutableIntStateOf(0) }
     var confirmBulk by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
-    val items = remember(version) { repo.trashedFiles() }
-    Scaffold(containerColor = Bg, topBar = { TopAppBar(title = { Text("Sampah") }, navigationIcon = { IconButton(onBack) { Icon(Icons.Default.ArrowBack, null) } },
+    val items by produceState(emptyList<VaultRepository.TrashedFile>(), version) {
+        value = withContext(Dispatchers.IO) { repo.trashedFiles() }
+    }
+    Scaffold(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground, topBar = { TopAppBar(title = { Text("Sampah") }, navigationIcon = { IconButton(onBack) { Icon(Icons.Default.ArrowBack, null) } },
         actions = {
             if (selected.isNotEmpty()) {
                 TextButton(onClick = {
@@ -1099,7 +1135,7 @@ fun TrashScreen(repo: VaultRepository, onBack: () -> Unit, onChanged: () -> Unit
                 TextButton(onClick = { confirmBulk = true }) { Text("Hapus (${selected.size})", color = Color(0xFFFF6B73)) }
             }
         },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg)) }) { pad ->
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)) }) { pad ->
         if (items.isEmpty()) Box(Modifier.fillMaxSize().padding(pad), Alignment.Center) { Text("Sampah kosong", color = Muted) }
         else LazyColumn(Modifier.padding(pad)) { items(items, key = { it.file.absolutePath }) { item ->
             val bitmap by produceState<android.graphics.Bitmap?>(null, item.file.absolutePath) {
@@ -1128,7 +1164,7 @@ fun TrashScreen(repo: VaultRepository, onBack: () -> Unit, onChanged: () -> Unit
             }
         } }
     }
-    if (confirmBulk) AlertDialog(onDismissRequest = { confirmBulk = false }, title = { Text("Hapus beberapa file?") }, text = { Text("${selected.size} file akan dihapus permanen dan tidak dapat dipulihkan.") },
+    if (confirmBulk) VaultDialog(onDismissRequest = { confirmBulk = false }, title = { Text("Hapus beberapa file?") }, text = { Text("${selected.size} file akan dihapus permanen dan tidak dapat dipulihkan.") },
         confirmButton = { ConfirmButton("Hapus permanen", destructive = true) { val paths = selected.toSet(); items.filter { it.file.absolutePath in paths }.forEach(repo::permanentlyDelete); selected.clear(); confirmBulk = false; version++ } },
         dismissButton = { CancelButton("Batal") { confirmBulk = false } })
 }

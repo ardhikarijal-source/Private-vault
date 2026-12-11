@@ -1,5 +1,7 @@
 package com.example.privatevault.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,13 +36,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Danger = Color(0xFFD64550)
-private val DangerText = Color(0xFFFF6B73)
+private val Danger = Color(0xFFAD3657)
+private val DangerText = Color(0xFFA12847)
 
 @Composable
 fun ConfirmButton(text: String, destructive: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val corner by animateDpAsState(if (pressed) 9.dp else 20.dp, label = "Sudut tombol")
     Button(
-        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(12.dp),
+        onClick = onClick, enabled = enabled, interactionSource = interaction,
+        shape = RoundedCornerShape(topStart = corner, topEnd = corner, bottomStart = corner, bottomEnd = 8.dp),
         colors = if (destructive) ButtonDefaults.buttonColors(containerColor = Danger, contentColor = Color.White)
                  else ButtonDefaults.buttonColors()
     ) { Text(text) }
@@ -48,19 +54,19 @@ fun ConfirmButton(text: String, destructive: Boolean = false, enabled: Boolean =
 
 @Composable
 fun CancelButton(text: String = "Batal", enabled: Boolean = true, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(12.dp)) { Text(text) }
+    OutlinedButton(onClick = onClick, enabled = enabled, shape = androidx.compose.foundation.shape.CircleShape) { Text(text) }
 }
 
 @Composable
 fun ActionRow(icon: ImageVector, label: String, destructive: Boolean = false, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Card2).clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, null, tint = if (destructive) DangerText else Accent)
         Spacer(Modifier.width(14.dp))
-        Text(label, color = if (destructive) DangerText else Color.White)
+        Text(label, color = if (destructive) DangerText else MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -78,7 +84,7 @@ fun ProgressChip(text: String, progress: Float?, onClick: () -> Unit) {
             ) {
                 if (progress != null) CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Accent)
                 else CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Accent)
-                Text(text, color = Color.White, fontSize = 13.sp)
+                Text(text, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
             }
         }
     }
@@ -170,9 +176,23 @@ fun FastScrollbar(
             modifier = Modifier.align(Alignment.TopEnd)
                 .offset { IntOffset(-(trackWidth.roundToPx() + 8.dp.roundToPx()), (thumbTop + thumbPx / 2f - 18.dp.toPx()).roundToInt()) }
                 .wrapContentWidth(Alignment.End, unbounded = true)
-                .background(Color(0xEE1A2644), RoundedCornerShape(12.dp))
-                .border(1.dp, Accent, RoundedCornerShape(12.dp))
+                .background(Color(0xEE1A2644), RoundedCornerShape(22.dp))
+                .border(1.dp, Accent, RoundedCornerShape(22.dp))
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         )
     }
+}
+
+@Composable
+internal fun VaultDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null
+) {
+    AlertDialog(onDismissRequest = onDismissRequest, confirmButton = confirmButton, dismissButton = dismissButton,
+        title = title, text = text, icon = icon, shape = RoundedCornerShape(28.dp), containerColor = Card,
+        modifier = Modifier.border(1.dp, Line, RoundedCornerShape(28.dp)), tonalElevation = 6.dp)
 }
