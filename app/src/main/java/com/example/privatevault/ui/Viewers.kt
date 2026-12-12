@@ -83,6 +83,7 @@ fun ViewerScreen(repo: VaultRepository, files: List<VaultFile>, initialIndex: In
     var confirmDelete by remember { mutableStateOf(false) }
     var infoVisible by remember { mutableStateOf(false) }
     var favorite by remember(safeFiles[pager.currentPage].file.absolutePath) { mutableStateOf(repo.isFav(safeFiles[pager.currentPage])) }
+    val export = rememberExportUi(repo, onChanged, onStarted = onBack)
     val current = safeFiles[pager.currentPage]
     LaunchedEffect(pager.currentPage) { onPageChanged(safeFiles[pager.currentPage.coerceIn(0, safeFiles.lastIndex)]) }
     val scope = rememberCoroutineScope()
@@ -109,7 +110,7 @@ fun ViewerScreen(repo: VaultRepository, files: List<VaultFile>, initialIndex: In
         activity?.requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
 
-    if (confirmDelete) AlertDialog(
+    if (confirmDelete) VaultDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Hapus file?") },
         text = { Text("File akan dipindahkan ke Sampah selama 30 hari.") },
@@ -119,7 +120,7 @@ fun ViewerScreen(repo: VaultRepository, files: List<VaultFile>, initialIndex: In
         } },
         dismissButton = { CancelButton("Batal") { confirmDelete = false } }
     )
-    if (infoVisible) AlertDialog(
+    if (infoVisible) VaultDialog(
         onDismissRequest = { infoVisible = false },
         title = { Text("Informasi File") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -185,7 +186,7 @@ fun ViewerScreen(repo: VaultRepository, files: List<VaultFile>, initialIndex: In
                     Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
                         .background(Color(0xCC111827), androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
                         .padding(horizontal = 10.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = {
@@ -193,6 +194,9 @@ fun ViewerScreen(repo: VaultRepository, files: List<VaultFile>, initialIndex: In
                         repo.setFav(current, favorite)
                         onChanged()
                     }) { Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favorit", tint = if (favorite) Color(0xFFFF6685) else Color.White) }
+                    IconButton(onClick = { export(listOf(current)) }, enabled = !Ops.running) {
+                        Icon(Icons.Default.FileDownload, "Keluarkan file", tint = Color.White)
+                    }
                     IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Hapus", tint = Color.White) }
                     IconButton(onClick = { infoVisible = true }) { Icon(Icons.Default.Info, "Informasi", tint = Color.White) }
                 }
@@ -562,7 +566,7 @@ private fun CbzCoverPicker(file: File, names: List<String>, initial: String, onP
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState(
         initialFirstVisibleItemIndex = (names.indexOf(initial).coerceAtLeast(0) / 3) * 3
     )
-    AlertDialog(
+    VaultDialog(
         onDismissRequest = onDismiss,
         title = { Text("Pilih sampul komik") },
         text = {

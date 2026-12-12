@@ -163,7 +163,7 @@ fun SearchScreen(
     LaunchedEffect(results) { sel.removeAll { f -> results.none { it.file == f.file } } }
 
     Scaffold(
-        containerColor = Bg,
+        containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             if (sel.isNotEmpty()) {
                 TopAppBar(
@@ -183,7 +183,7 @@ fun SearchScreen(
                             }
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg)
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                 )
             } else {
                 TopAppBar(
@@ -205,7 +205,7 @@ fun SearchScreen(
                         )
                     },
                     navigationIcon = { IconButton(onBack) { Icon(Icons.Default.ArrowBack, "Kembali") } },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg)
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                 )
             }
         }
@@ -245,7 +245,7 @@ fun SearchScreen(
                                             onFile(f, results)
                                         }
                                     }
-                                    Text(highlight(f.name, query), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                    Text(highlight(f.name, query), fontSize = 11.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(top = 3.dp, start = 2.dp, end = 2.dp))
                                 }
                             }
@@ -257,7 +257,7 @@ fun SearchScreen(
         }
     }
 
-    if (confirmDelete) AlertDialog(
+    if (confirmDelete) VaultDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Pindahkan ${sel.size} file ke Sampah?") },
         text = { Text("File bisa dipulihkan dari menu Sampah.") },

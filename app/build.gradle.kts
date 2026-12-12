@@ -9,7 +9,7 @@ android {
     buildToolsVersion = "35.0.0"
     defaultConfig {
         applicationId = "com.dhika.app"
-        minSdk = 26; targetSdk = 35; versionCode = 19; versionName = "1.4.7"
+        minSdk = 26; targetSdk = 35; versionCode = 20; versionName = "1.4.8"
     }
     signingConfigs {
         create("release") {
@@ -31,6 +31,7 @@ android {
     buildFeatures { compose = true }
 }
 dependencies {
+    implementation("com.google.android.play:app-update:2.1.0")
     constraints {
         implementation("com.google.guava:guava:33.8.0-android") {
             because("Fixes GHSA-xxph-c9ww-hj94 in the Guava dependency pulled in by Media3")

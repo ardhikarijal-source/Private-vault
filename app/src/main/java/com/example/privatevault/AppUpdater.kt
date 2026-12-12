@@ -9,8 +9,12 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
 data class AppUpdate(
-    val versionName: String
-)
+    val versionName: String,
+    val code: Long
+) {
+    val downloadPage: String get() =
+        "https://github.com/ardhikarijal-source/Private-vault/releases/download/v$versionName/PrivateVault-v$versionName-code$code.apk"
+}
 
 object AppUpdater {
     const val RELEASE_PAGE = "https://github.com/ardhikarijal-source/Private-vault/releases/latest"
@@ -38,7 +42,7 @@ object AppUpdater {
             @Suppress("DEPRECATION")
             packageInfo.versionCode.toLong()
         }
-        if (versionCode > installedCode) AppUpdate(versionName) else null
+        if (versionCode > installedCode) AppUpdate(versionName, versionCode) else null
     }
 
     private fun readReleaseFromApi(): Pair<String, Long> {
