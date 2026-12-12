@@ -133,8 +133,13 @@ fun LockScreen(pm: PinManager, onUnlocked: () -> Unit) {
         }
     }
     val ink = MaterialTheme.colorScheme.onSurface
-    Box(Modifier.fillMaxSize().skyBackdrop()
-        .safeDrawingPadding().verticalScroll(rememberScrollState()).padding(18.dp), contentAlignment = Alignment.Center) {
+    Column(
+        Modifier.fillMaxSize().skyBackdrop().safeDrawingPadding()
+            .verticalScroll(rememberScrollState()).padding(18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        WinterSkyAccent()
         Column(Modifier.widthIn(max = 380.dp).fillMaxWidth().shadow(10.dp, RoundedCornerShape(36.dp))
             .background(Card).padding(horizontal = 12.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -283,15 +288,24 @@ private fun PinKey(onClick: () -> Unit, content: @Composable () -> Unit) {
 /** true saat pengguna menggulir ke atas (atau di posisi awal): dipakai untuk melipat tombol Tambah. */
 @Composable
 private fun LazyGridState.isScrollingUp(): Boolean {
-    var prevIndex by remember(this) { mutableIntStateOf(firstVisibleItemIndex) }
-    var prevOffset by remember(this) { mutableIntStateOf(firstVisibleItemScrollOffset) }
-    return remember(this) {
-        derivedStateOf {
-            val up = if (prevIndex != firstVisibleItemIndex) prevIndex > firstVisibleItemIndex else prevOffset >= firstVisibleItemScrollOffset
-            prevIndex = firstVisibleItemIndex; prevOffset = firstVisibleItemScrollOffset
-            up
+    var expanded by remember(this) { mutableStateOf(true) }
+    val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { 18.dp.roundToPx() }
+    LaunchedEffect(this, threshold) {
+        var anchor = firstVisibleItemScrollOffset
+        var row = firstVisibleItemIndex
+        snapshotFlow { firstVisibleItemIndex to firstVisibleItemScrollOffset }.collect { (index, offset) ->
+            when {
+                index == 0 && offset == 0 -> expanded = true
+                index != row -> expanded = index < row
+                offset - anchor > threshold -> expanded = false
+                anchor - offset > threshold -> expanded = true
+                else -> return@collect
+            }
+            anchor = offset
+            row = index
         }
-    }.value
+    }
+    return expanded
 }
 
 @Composable
@@ -472,14 +486,26 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
     var refreshId by remember { mutableIntStateOf(0) }
     val refreshContext = LocalContext.current
     val dashboardPrefs = remember { refreshContext.getSharedPreferences("appearance", 0) }
-    var dashboardBackground by remember { mutableStateOf(dashboardPrefs.getString("home_background_uri", null)) }
+    var dashboardBackground by remember { mutableStateOf(dashboardPrefs.readCardBackground()) }
+    var pendingCrop by remember { mutableStateOf<CardBackground?>(null) }
+    var cardAspect by remember { mutableFloatStateOf(1.8f) }
     val backgroundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        ExternalFlow.active = false
         if (uri != null) {
-            runCatching {
-                refreshContext.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            pendingCrop = dashboardBackground?.takeIf { it.uri == uri.toString() } ?: CardBackground(uri.toString())
+        }
+    }
+    pendingCrop?.let { initial ->
+        CardCropDialog(initial, cardAspect, cancel = { pendingCrop = null }) { crop ->
+            try {
+                refreshContext.contentResolver.takePersistableUriPermission(
+                    Uri.parse(crop.uri), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                crop.save(dashboardPrefs)
+                dashboardBackground = crop
+                pendingCrop = null
+            } catch (_: SecurityException) {
+                android.widget.Toast.makeText(refreshContext, "Akses foto gagal. Pilih foto lain.", android.widget.Toast.LENGTH_LONG).show()
             }
-            dashboardPrefs.edit().putString("home_background_uri", uri.toString()).apply()
-            dashboardBackground = uri.toString()
         }
     }
     LaunchedEffect(catalog, refreshId) {
@@ -496,7 +522,7 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
             home = snapshot
             if (refreshing) {
                 catalog.lists.clear()
-                android.widget.Toast.makeText(refreshContext, "Brankas diperbarui", android.widget.Toast.LENGTH_SHORT).show()
+                kotlinx.coroutines.delay(350)
             }
         } catch (e: java.util.concurrent.CancellationException) {
             throw e
@@ -567,7 +593,7 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
         }
     }
     Scaffold(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground,
-        topBar = { if (selectedFiles.isNotEmpty()) TopAppBar(title = { Text("${selectedFiles.size} dipilih") },
+        topBar = { if (selectedFiles.isEmpty()) HomeGreeting(onTrash) else TopAppBar(title = { Text("${selectedFiles.size} dipilih") },
             navigationIcon = { IconButton(onClick = { selectedFiles.clear() }) { Icon(Icons.Default.Close, "Batal pilih") } },
             actions = {
                 IconButton(onClick = { val chosen = selectedFiles.toList(); selectedFiles.clear(); exportFiles(chosen) }) { Icon(Icons.Default.FileDownload, "Keluarkan file") }
@@ -590,39 +616,25 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
             }
         }) { pad ->
         val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
-        val releaseSpin = remember { androidx.compose.animation.core.Animatable(0f) }
-        LaunchedEffect(refreshing) {
-            if (refreshing) {
-                releaseSpin.snapTo(0f)
-                releaseSpin.animateTo(360f, tween(650, easing = androidx.compose.animation.core.LinearEasing))
-            }
-        }
         PullToRefreshBox(state = pull, indicator = {
-            if (refreshing || pull.distanceFraction > 0f) {
-                // Selama ditarik ikon hanya membesar; putaran baru dimulai setelah jari dilepas.
-                val rotation = if (refreshing) releaseSpin.value else 0f
-                val pullScale = (0.35f + pull.distanceFraction.coerceIn(0f, 1.15f) * 0.65f).coerceIn(0.35f, 1.1f)
-                Surface(Modifier.align(Alignment.TopCenter).padding(top = (pull.distanceFraction.coerceIn(0f, 1f) * 22).dp),
-                    shape = CircleShape, shadowElevation = 4.dp) {
-                    Image(painterResource(R.drawable.vault_mark), "Memperbarui brankas",
-                        Modifier.size(46.dp).padding(7.dp).graphicsLayer {
-                            scaleX = pullScale; scaleY = pullScale; rotationZ = rotation
-                        })
-                }
-            }
+            androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
+                state = pull, isRefreshing = refreshing, modifier = Modifier.align(Alignment.TopCenter),
+                containerColor = Card, color = Accent
+            )
         }, isRefreshing = refreshing, onRefresh = {
             if (!refreshing) { refreshing = true; refreshId++ }
         }, modifier = Modifier.fillMaxSize().padding(pad)) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().graphicsLayer {
-            translationY = (pull.distanceFraction.coerceIn(0f, 1.15f) * 64.dp.toPx())
-        }.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "cover", contentType = "cover") {
-                VaultDashboardHeader(all.size, folders.size, home != null, onOpenSearch, onFav, onTrash, dashboardBackground) { backgroundPicker.launch(arrayOf("image/*")) }
+                VaultDashboardHeader(all.size, folders.size, home != null, onOpenSearch, onFav,
+                    dashboardBackground, { cardAspect = it }) {
+                    ExternalFlow.active = true
+                    backgroundPicker.launch(arrayOf("image/*"))
+                }
             }
             item(key = "folders-heading", contentType = "heading") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Folder saya", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    Text("❄️", modifier = Modifier.padding(end = 6.dp))
                     TextButton(onClick = { newDialog = true }) { Icon(Icons.Default.Add, null); Text("Buat folder") }
                 }
             }
@@ -640,7 +652,6 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
                             Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(f.name, Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                    Text("❄️", fontSize = 11.sp)
                                 }
                                 
                             }
@@ -651,7 +662,6 @@ internal fun HomeScreen(repo: VaultRepository, version: Int, onFolder: (File) ->
             item(key = "recent-heading", contentType = "heading") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Media terbaru", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    Text("✨  🎄", fontSize = 16.sp)
                 }
             }
             item(key = "filters", contentType = "filters") {
@@ -910,10 +920,21 @@ internal fun FolderScreen(repo: VaultRepository, folder: File?, version: Int, on
                     }
                 }
             }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)) },
-        floatingActionButton = { if (folder != null || (rootFiles && showBottomNav)) ExtendedFloatingActionButton(
+        floatingActionButton = { if (folder != null || (rootFiles && showBottomNav)) FloatingActionButton(
             onClick = { ExternalFlow.active = true; picker.launch(arrayOf("*/*")) },
-            expanded = gridState.isScrollingUp() || items.size < 12, containerColor = Accent, contentColor = Color.White,
-            icon = { Icon(Icons.Default.Add, null) }, text = { Text("Tambah") }) },
+            containerColor = Accent, contentColor = Color.White
+        ) {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Add, "Tambah file")
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = gridState.isScrollingUp() || items.size < 12,
+                    enter = androidx.compose.animation.expandHorizontally(tween(230), expandFrom = Alignment.Start) +
+                        androidx.compose.animation.fadeIn(tween(160)),
+                    exit = androidx.compose.animation.shrinkHorizontally(tween(230), shrinkTowards = Alignment.Start) +
+                        androidx.compose.animation.fadeOut(tween(120))
+                ) { Text("Tambah", Modifier.padding(start = 8.dp)) }
+            }
+        } },
         bottomBar = {
             if (showBottomNav && (folder == null || rootFiles)) NavigationBar(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp).clip(RoundedCornerShape(26.dp))
@@ -1151,20 +1172,28 @@ fun SettingsScreen(pm: PinManager, repo: VaultRepository, onChanged: () -> Unit,
 @Composable
 fun TrashScreen(repo: VaultRepository, onBack: () -> Unit, onChanged: () -> Unit) {
     var version by remember { mutableIntStateOf(0) }
-    var confirmBulk by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<List<VaultRepository.TrashedFile>>(emptyList()) }
+    var deleting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    androidx.activity.compose.BackHandler(enabled = deleting) {}
     val selected = remember { mutableStateListOf<String>() }
     val items by produceState(emptyList<VaultRepository.TrashedFile>(), version) {
         value = withContext(Dispatchers.IO) { repo.trashedFiles() }
     }
     Scaffold(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground, topBar = { TopAppBar(title = { Text("Sampah") }, navigationIcon = { IconButton(onBack) { Icon(Icons.Default.ArrowBack, null) } },
         actions = {
-            if (selected.isNotEmpty()) {
+            if (deleting) {
+                CircularProgressIndicator(Modifier.size(24.dp))
+            } else if (selected.isEmpty() && items.isNotEmpty()) {
+                TextButton(onClick = { pending = items }) { Text("Hapus semua", color = MaterialTheme.colorScheme.error) }
+            } else if (selected.isNotEmpty()) {
                 TextButton(onClick = {
                     val paths = selected.toSet()
                     items.filter { it.file.absolutePath in paths }.forEach { repo.restore(it) }
                     selected.clear(); version++; onChanged()
                 }) { Text("Pulihkan (${selected.size})") }
-                TextButton(onClick = { confirmBulk = true }) { Text("Hapus (${selected.size})", color = Color(0xFFFF6B73)) }
+                TextButton(onClick = { pending = items.filter { it.file.absolutePath in selected } }) { Text("Hapus (${selected.size})", color = Color(0xFFFF6B73)) }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)) }) { pad ->
@@ -1177,7 +1206,7 @@ fun TrashScreen(repo: VaultRepository, onBack: () -> Unit, onChanged: () -> Unit
             Row(
                 Modifier.fillMaxWidth()
                     .background(if (isSelected) Color(0x332F7BFF) else Color.Transparent)
-                    .clickable { if (isSelected) selected.remove(item.file.absolutePath) else selected.add(item.file.absolutePath) }
+                    .clickable(enabled = !deleting) { if (isSelected) selected.remove(item.file.absolutePath) else selected.add(item.file.absolutePath) }
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1190,13 +1219,36 @@ fun TrashScreen(repo: VaultRepository, onBack: () -> Unit, onChanged: () -> Unit
                     Text("Dihapus: " + java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(item.deletedAt)), color = Muted, fontSize = 12.sp)
                 }
                 if (isSelected) Icon(Icons.Default.CheckCircle, null, tint = Accent)
-                else IconButton(onClick = { if (repo.restore(item)) { selected.remove(item.file.absolutePath); version++; onChanged() } }) {
+                else IconButton(enabled = !deleting, onClick = { if (repo.restore(item)) { selected.remove(item.file.absolutePath); version++; onChanged() } }) {
                     Icon(Icons.Default.Restore, "Pulihkan", tint = Accent)
                 }
             }
         } }
     }
-    if (confirmBulk) VaultDialog(onDismissRequest = { confirmBulk = false }, title = { Text("Hapus beberapa file?") }, text = { Text("${selected.size} file akan dihapus permanen dan tidak dapat dipulihkan.") },
-        confirmButton = { ConfirmButton("Hapus permanen", destructive = true) { val paths = selected.toSet(); items.filter { it.file.absolutePath in paths }.forEach(repo::permanentlyDelete); selected.clear(); confirmBulk = false; version++ } },
-        dismissButton = { CancelButton("Batal") { confirmBulk = false } })
+    if (pending.isNotEmpty()) VaultDialog(
+        onDismissRequest = { pending = emptyList() },
+        title = { Text(if (pending.size == items.size) "Kosongkan sampah?" else "Hapus file terpilih?") },
+        text = { Text("${pending.size} file akan dihapus permanen dan tidak dapat dipulihkan.") },
+        confirmButton = {
+            ConfirmButton("Hapus permanen", destructive = true) {
+                val targets = pending
+                pending = emptyList()
+                deleting = true
+                scope.launch {
+                    try {
+                        val failed = withContext(Dispatchers.IO) {
+                            targets.count { item -> !runCatching { repo.permanentlyDelete(item) }.getOrDefault(false) }
+                        }
+                        if (failed > 0) android.widget.Toast.makeText(context,
+                            "$failed file gagal dihapus.", android.widget.Toast.LENGTH_LONG).show()
+                    } finally {
+                        selected.clear()
+                        version++
+                        deleting = false
+                    }
+                }
+            }
+        },
+        dismissButton = { CancelButton("Batal") { pending = emptyList() } }
+    )
 }

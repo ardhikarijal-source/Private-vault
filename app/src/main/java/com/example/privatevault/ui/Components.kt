@@ -26,12 +26,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -95,7 +95,7 @@ fun ProgressChip(text: String, progress: Float?, onClick: () -> Unit) {
 /**
  * Slider scroll cepat di sisi kanan. Berupa overlay di atas gambar (tidak menggeser grid): meluncur masuk dari
  * kanan ke kiri hanya saat daftar digulir atau slider diseret, lalu meluncur keluar saat berhenti.
- * Hanya tampil untuk daftar ≥ 15 item.
+ * Posisi dihitung dari jarak gulir dalam piksel, termasuk bagian baris yang sudah lewat.
  */
 @Composable
 fun FastScrollbar(
@@ -104,14 +104,22 @@ fun FastScrollbar(
     modifier: Modifier = Modifier,
     label: (Int) -> String = { "${it + 1} / $totalItems" }
 ) {
-    if (totalItems < 15) return
-    val scope = rememberCoroutineScope()
+    val layout = state.layoutInfo
+    val first = layout.visibleItemsInfo.firstOrNull { it.row >= 0 } ?: return
+    if (totalItems == 0 || layout.totalItemsCount != totalItems) return
+    val columns = if (first.row > 0) (first.index - first.column) / first.row
+        else layout.visibleItemsInfo.count { it.row == 0 }
+    if (columns <= 0) return
+    val stride = first.size.height + layout.mainAxisItemSpacing
+    val rows = (totalItems + columns - 1) / columns
+    val range = rows * stride - layout.mainAxisItemSpacing + layout.beforeContentPadding +
+        layout.afterContentPadding - layout.viewportSize.height
+    if (stride <= 0 || range <= 0) return
     val density = LocalDensity.current
     var dragging by remember { mutableStateOf(false) }
     var awake by remember { mutableStateOf(false) }
     var heightPx by remember { mutableFloatStateOf(0f) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
-    var lastTarget by remember { mutableIntStateOf(-1) }
     val scrolling = state.isScrollInProgress
     LaunchedEffect(scrolling, dragging) {
         if (scrolling || dragging) awake = true else { delay(1000); awake = false }
@@ -124,11 +132,10 @@ fun FastScrollbar(
     val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(200), label = "alpha")
     val minThumbPx = with(density) { 72.dp.toPx() }
 
-    val visibleCount = state.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
-    val maxFirst = (totalItems - visibleCount).coerceAtLeast(1)
-    val naturalFraction = (state.firstVisibleItemIndex.toFloat() / maxFirst).coerceIn(0f, 1f)
+    val position = state.firstVisibleItemIndex / columns * stride + state.firstVisibleItemScrollOffset
+    val naturalFraction = (position.toFloat() / range).coerceIn(0f, 1f)
     val fraction = if (dragging) dragFraction else naturalFraction
-    val thumbPx = minThumbPx.coerceAtMost(heightPx.coerceAtLeast(minThumbPx))
+    val thumbPx = minOf(minThumbPx, heightPx * 0.5f)
     val thumbTop = ((heightPx - thumbPx) * fraction).coerceAtLeast(0f)
     val currentIndex = (fraction * (totalItems - 1)).roundToInt().coerceIn(0, totalItems - 1)
 
@@ -139,29 +146,33 @@ fun FastScrollbar(
         modifier.fillMaxHeight().width(trackWidth)
             .offset { IntOffset(slideX.roundToPx(), 0) }
             .onSizeChanged { heightPx = it.height.toFloat() }
-            .pointerInput(totalItems) {
+            .pointerInput(state, totalItems, columns, stride, range) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    val h = size.height.toFloat()
-                    fun jump(y: Float) {
-                        val usable = (h - thumbPx).coerceAtLeast(1f)
-                        val f = ((y - thumbPx / 2f) / usable).coerceIn(0f, 1f)
-                        dragFraction = f
-                        val target = (f * (totalItems - 1)).roundToInt().coerceIn(0, totalItems - 1)
-                        if (target != lastTarget) {
-                            lastTarget = target
-                            scope.launch { state.scrollToItem(target) }
-                        }
+                    val thumb = minOf(minThumbPx, size.height * 0.5f)
+                    val travel = (size.height - thumb).coerceAtLeast(1f)
+                    val start = (state.firstVisibleItemIndex / columns * stride + state.firstVisibleItemScrollOffset)
+                    val grab = down.position.y - travel * start / range
+                    val anchor = if (grab in 0f..thumb) grab else thumb / 2
+                    fun seek(y: Float) {
+                        dragFraction = ((y - anchor) / travel).coerceIn(0f, 1f)
+                        val pixels = (dragFraction * range).roundToInt()
+                        val row = minOf(pixels / stride, rows - 1)
+                        state.requestScrollToItem(row * columns, pixels - row * stride)
                     }
                     dragging = true
-                    jump(down.position.y)
-                    down.consume()
-                    do {
-                        val event = awaitPointerEvent()
-                        event.changes.forEach { change -> if (change.pressed) { jump(change.position.y); change.consume() } }
-                    } while (event.changes.any { it.pressed })
-                    dragging = false
-                    lastTarget = -1
+                    try {
+                        seek(down.position.y)
+                        down.consume()
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            seek(change.position.y)
+                            change.consume()
+                        }
+                    } finally {
+                        dragging = false
+                    }
                 }
             }
     ) {
@@ -195,16 +206,41 @@ internal fun VaultDialog(
 ) {
     AlertDialog(onDismissRequest = onDismissRequest, confirmButton = confirmButton, dismissButton = dismissButton,
         title = title, text = text, icon = icon, shape = RoundedCornerShape(28.dp), containerColor = Card,
-        modifier = Modifier.drawBehind {
-            val snow = Color(0xFFBCEBFA).copy(alpha = if (nightMode) 0.42f else 0.58f)
-            val r = 3.dp.toPx()
-            val points = listOf(Offset(size.width - 28.dp.toPx(), 24.dp.toPx()),
-                Offset(size.width - 48.dp.toPx(), 42.dp.toPx()), Offset(24.dp.toPx(), size.height - 28.dp.toPx()))
-            points.forEach { c ->
-                drawLine(snow, c + Offset(-r * 2, 0f), c + Offset(r * 2, 0f), 1.dp.toPx())
-                drawLine(snow, c + Offset(0f, -r * 2), c + Offset(0f, r * 2), 1.dp.toPx())
-                drawLine(snow, c + Offset(-r * 1.4f, -r * 1.4f), c + Offset(r * 1.4f, r * 1.4f), 1.dp.toPx())
-                drawLine(snow, c + Offset(-r * 1.4f, r * 1.4f), c + Offset(r * 1.4f, -r * 1.4f), 1.dp.toPx())
-            }
-        }.border(1.dp, Line, RoundedCornerShape(28.dp)), tonalElevation = 6.dp)
+        modifier = Modifier.snowTrim().border(1.dp, Line, RoundedCornerShape(28.dp)), tonalElevation = 6.dp)
+}
+
+// Draw above opaque surfaces, within the top padding of the card or dialog.
+internal fun Modifier.snowTrim() = drawWithContent {
+    drawContent()
+    val unit = 1.dp.toPx()
+    val start = 26f * unit
+    val span = size.width - 2 * start
+    if (span <= 0f) return@drawWithContent
+    val snow = androidx.compose.ui.graphics.Path().apply {
+        moveTo(start, 0f)
+        lineTo(start + span, 0f)
+        lineTo(start + span, 5f * unit)
+        for (i in 5 downTo 0) {
+            val x = start + span * i / 6f
+            val depth = if (i % 2 == 0) 13f else 9f
+            cubicTo(x + span * 0.12f, depth * unit, x + span * 0.05f, 3f * unit, x, 5f * unit)
+        }
+        close()
+    }
+    drawPath(snow, Color(0xFFB4D9ED))
+    translate(top = -1.5f * unit) {
+        drawPath(snow, Color.White)
+    }
+    for (i in 0..2) {
+        val x = size.width - (35f + i * 12f) * unit
+        val y = (if (i == 1) 15f else 11f) * unit
+        drawLine(Color(0xFFCA9F51), Offset(x, 4f * unit), Offset(x, y), unit)
+        val tint = when (i) {
+            0 -> Color(0xFF168066)
+            1 -> Color(0xFFCC3346)
+            else -> Color(0xFFE5AD39)
+        }
+        drawCircle(tint, 4f * unit, Offset(x, y))
+        drawCircle(Color.White.copy(alpha = 0.8f), unit, Offset(x - unit, y - unit))
+    }
 }

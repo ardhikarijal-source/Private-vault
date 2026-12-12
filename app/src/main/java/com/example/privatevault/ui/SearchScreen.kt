@@ -245,7 +245,7 @@ fun SearchScreen(
                                             onFile(f, results)
                                         }
                                     }
-                                    Text(highlight(f.name, query), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                    Text(highlight(f.name, query), fontSize = 11.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(top = 3.dp, start = 2.dp, end = 2.dp))
                                 }
                             }

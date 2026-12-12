@@ -320,9 +320,11 @@ class VaultRepository(private val ctx: Context) {
         return true
     }
 
-    fun permanentlyDelete(item: TrashedFile) {
-        item.file.delete(); File(trashDir, item.file.name + ".thumb").delete()
+    fun permanentlyDelete(item: TrashedFile): Boolean {
+        if (!item.file.delete() && item.file.exists()) return false
+        File(trashDir, item.file.name + ".thumb").delete()
         trashPrefs.edit { remove(item.file.name) }
+        return true
     }
 
     data class ExportResult(val exported: Int, val failed: Int, val cancelled: Boolean = false)

@@ -130,11 +130,13 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                     ) { outerPadding ->
-                        val entry = remember(screen) { androidx.compose.animation.core.Animatable(if (rootTab) 0.92f else 1f) }
+                        val entry = remember(screen) { androidx.compose.animation.core.Animatable(if (rootTab) 0f else 1f) }
                         LaunchedEffect(screen) {
-                            if (rootTab) entry.animateTo(1f, androidx.compose.animation.core.tween(120))
+                            if (rootTab) entry.animateTo(1f, androidx.compose.animation.core.tween(210))
                         }
-                        Box(Modifier.fillMaxSize().padding(outerPadding).skyBackdrop().graphicsLayer { alpha = entry.value }) {
+                        Box(Modifier.fillMaxSize().padding(outerPadding).skyBackdrop().graphicsLayer {
+                            alpha = 0.72f + 0.28f * entry.value
+                        }) {
                             when (val s = screen) {
                                 Screen.Home -> HomeScreen(repo, version,
                                     { screen = Screen.Folder(it) },
